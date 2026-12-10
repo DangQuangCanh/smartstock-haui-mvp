@@ -1142,6 +1142,7 @@ function getDynamicViewMeta(name) {
 
 function switchView(name) {
   if (STATE.qrRunning && name !== 'qr') stopQrCamera();
+  if (STATE.stocktake && STATE.stocktake.running && name !== 'audit') stopStocktakeCamera();
   STATE.view = name;
   document.querySelectorAll('.view-section').forEach(function (s) { s.classList.remove('active'); });
   document.getElementById('view-' + name).classList.add('active');
@@ -3205,71 +3206,503 @@ function printWarehouseLocatorLabels() {
 }
 
 // ============================================================
-// STOCKTAKE & ALERTS
+// STOCKTAKE SHEET (KIEM_KE THEO MAU: KHO/GIAN/KE + QUET QR + 1/2 DVT + TIEN DO)
 // ============================================================
+
+STATE.stocktake = { wh: '', zone: 'ALL', loc: 'ALL', lines: [], stream: null, timer: null, running: false };
+
+function guessSecondaryUom(sku, lot) {
+  var text = ((sku && sku.ten_hang) || (lot && lot.ten_hang) || '') + ' ' + ((sku && sku.quy_cach) || (lot && lot.thong_so_bo_sung) || '');
+  var m = text.match(/(\d+(?:[.,]\d+)?)\s*(hộp|tuýp|chai|bình|lon|gói|túi|cuộn|cái|chiếc|bộ|kg|lít|l\b|m\b|viên|thanh|tấm)/i);
+  if (m) {
+    var ratio = parseFloat(m[1].replace(',', '.'));
+    var unit = m[2].toLowerCase() === 'l' ? 'lít' : m[2].toLowerCase();
+    var baseUom = String((sku && sku.don_vi_tinh) || (lot && lot.don_vi_tinh) || '').toLowerCase();
+    if (ratio > 0 && unit !== baseUom) return { uom2: unit, ratio: ratio };
+  }
+  return { uom2: 'đơn vị lẻ', ratio: 1 };
+}
+
+function round2(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
 
 function populateAuditLots() {
   if (!STATE.db) return;
-  var vm = window._VM || computeViewModel();
-  document.getElementById('audit-lot-select').innerHTML = vm.active.map(function (l) {
-    return '<option value="' + esc(l.ma_lo) + '">' + esc('[' + l.kho_id + '] ' + l.ma_lo + ' — ' + l.ten_hang + ' (Kệ ' + l.vi_tri_id + ')') + '</option>';
+  var whSel = document.getElementById('kk-wh-select');
+  if (!whSel) return;
+  var curWh = whSel.value || STATE.stocktake.wh;
+  var whs = STATE.db.kho || [];
+  whSel.innerHTML = whs.map(function (w) {
+    return '<option value="' + esc(w.kho_id) + '">' + esc(w.kho_id + ' — ' + w.ten_kho) + '</option>';
   }).join('');
-  onAuditLotChange();
+  if (curWh && whs.some(function (w) { return w.kho_id === curWh; })) {
+    whSel.value = curWh;
+  } else if (whs.length) {
+    whSel.value = whs[0].kho_id;
+  }
+  STATE.stocktake.wh = whSel.value;
+  onStocktakeWhChange(true);
 }
 
-function onAuditLotChange() {
-  showInlineError('err-audit', '');
-  var maLo = document.getElementById('audit-lot-select').value;
-  var lot = (STATE.db.lo_hang || []).find(function (l) { return l.ma_lo === maLo; });
-  if (!lot) return;
-  document.getElementById('audit-sys-qty').value = lot.so_luong_ton + ' ' + lot.don_vi_tinh;
-  document.getElementById('audit-real-qty').value = lot.so_luong_ton;
-  onAuditQtyInput();
+function onStocktakeWhChange(preserveCounts) {
+  if (!STATE.db) return;
+  var wh = document.getElementById('kk-wh-select').value;
+  STATE.stocktake.wh = wh;
+  var locs = (STATE.db.vi_tri || []).filter(function (v) { return v.kho_id === wh; });
+  var zones = [];
+  locs.forEach(function (v) {
+    var z = 'Khu ' + (v.khu || 'A') + ' • ' + (v.tang || 'T1');
+    if (zones.indexOf(z) === -1) zones.push(z);
+  });
+  var zSel = document.getElementById('kk-zone-select');
+  var prevZ = preserveCounts ? (zSel.value || STATE.stocktake.zone) : 'ALL';
+  zSel.innerHTML = '<option value="ALL">Toàn bộ ' + esc(wh) + ' (' + locs.length + ' vị trí)</option>' +
+    zones.map(function (z) { return '<option value="' + esc(z) + '">' + esc(z) + '</option>'; }).join('');
+  zSel.value = (prevZ && (prevZ === 'ALL' || zones.indexOf(prevZ) !== -1)) ? prevZ : 'ALL';
+  onStocktakeZoneChange(preserveCounts);
 }
 
-function onAuditQtyInput() {
-  var maLo = document.getElementById('audit-lot-select').value;
-  var lot = (STATE.db.lo_hang || []).find(function (l) { return l.ma_lo === maLo; });
-  if (!lot) return;
-  var real = Number(document.getElementById('audit-real-qty').value);
-  var diff = real - Number(lot.so_luong_ton);
-  var box = document.getElementById('audit-diff-box');
-  if (diff === 0) box.innerHTML = '<span style="color:var(--success);">✓ Khớp tồn hệ thống (Chênh lệch: 0)</span>';
-  else box.innerHTML = '<span style="color:var(--danger);">⚠️ Chênh lệch kiểm kê: ' + (diff > 0 ? '+' : '') + diff + ' ' + esc(lot.don_vi_tinh) + '</span>';
+function onStocktakeZoneChange(preserveCounts) {
+  if (!STATE.db) return;
+  var wh = document.getElementById('kk-wh-select').value;
+  var zone = document.getElementById('kk-zone-select').value;
+  STATE.stocktake.zone = zone;
+  var locs = (STATE.db.vi_tri || []).filter(function (v) {
+    if (v.kho_id !== wh) return false;
+    if (zone === 'ALL') return true;
+    return ('Khu ' + (v.khu || 'A') + ' • ' + (v.tang || 'T1')) === zone;
+  });
+  var lSel = document.getElementById('kk-loc-select');
+  var prevL = preserveCounts ? (lSel.value || STATE.stocktake.loc) : 'ALL';
+  lSel.innerHTML = '<option value="ALL">Tất cả vị trí trong phạm vi (' + locs.length + ' kệ)</option>' +
+    locs.map(function (v) { return '<option value="' + esc(v.vi_tri_id) + '">' + esc(v.ma_vi_tri + (v.trang_thai === 'DANG_CHUA' ? ' (Đang chứa)' : ' (Trống)')) + '</option>'; }).join('');
+  lSel.value = (prevL && (prevL === 'ALL' || locs.some(function (v) { return v.vi_tri_id === prevL; }))) ? prevL : 'ALL';
+  initStocktakeSheet(!preserveCounts);
 }
 
-function submitStocktakeAdjust() {
+function initStocktakeSheet(forceReset) {
+  if (!STATE.db) return;
+  var wh = document.getElementById('kk-wh-select').value;
+  var zone = document.getElementById('kk-zone-select').value;
+  var locId = document.getElementById('kk-loc-select').value;
+  STATE.stocktake.wh = wh;
+  STATE.stocktake.zone = zone;
+  STATE.stocktake.loc = locId;
+
+  var locMap = {};
+  (STATE.db.vi_tri || []).forEach(function (v) { locMap[v.vi_tri_id] = v; });
+  var skuMap = {};
+  (STATE.db.mat_hang || []).forEach(function (m) { skuMap[m.sku_id] = m; });
+  var catMap = {};
+  (STATE.db.danh_muc_category || []).forEach(function (c) { catMap[c.ma_loai_hang] = c; });
+
+  var prevByLot = {};
+  if (!forceReset) {
+    (STATE.stocktake.lines || []).forEach(function (ln) { prevByLot[ln.ma_lo] = ln; });
+  }
+
+  var vm = window._VM || computeViewModel();
+  var scopedLots = vm.active.filter(function (l) {
+    if (l.kho_id !== wh) return false;
+    if (locId !== 'ALL') return l.vi_tri_id === locId;
+    if (zone !== 'ALL') {
+      var v = locMap[l.vi_tri_id];
+      return v && ('Khu ' + (v.khu || 'A') + ' • ' + (v.tang || 'T1')) === zone;
+    }
+    return true;
+  });
+
+  scopedLots.sort(function (a, b) {
+    return a.vi_tri_id.localeCompare(b.vi_tri_id) || a.ma_lo.localeCompare(b.ma_lo);
+  });
+
+  STATE.stocktake.lines = scopedLots.map(function (l) {
+    var prev = prevByLot[l.ma_lo];
+    var sku = skuMap[l.sku_id] || {};
+    var cat = catMap[sku.ma_loai_hang || l.ma_loai_hang] || {};
+    var catLabel = (sku.ma_loai_hang || l.ma_loai_hang || '-') + (cat.ten_nhom_2 ? (' • ' + cat.ten_nhom_2) : '');
+    var spec = sku.quy_cach || l.thong_so_bo_sung || 'Tiêu chuẩn';
+    var sysQ = Number(l.so_luong_ton) || 0;
+    if (prev && prev.counted) {
+      return Object.assign({}, prev, { sys_qty: sysQ, diff: round2(prev.real_qty - sysQ), cat_label: catLabel, quy_cach: spec });
+    }
+    return {
+      ma_lo: l.ma_lo, sku_id: l.sku_id, ma_hang: l.ma_hang, ten_hang: l.ten_hang,
+      don_vi_tinh: l.don_vi_tinh, kho_id: l.kho_id, vi_tri_id: l.vi_tri_id,
+      han_su_dung: l.han_su_dung || '', cat_label: catLabel, quy_cach: spec,
+      sys_qty: sysQ, counted: false, real_qty: sysQ, diff: 0,
+      use_uom2: false, uom1_qty: sysQ, uom2_name: '', uom2_ratio: 1, uom2_qty: 0,
+      reason: 'Hao hụt tự nhiên / Hư hỏng'
+    };
+  });
+
+  if (forceReset) {
+    document.getElementById('kk-active-form').style.display = 'none';
+    document.getElementById('kk-empty-hint').style.display = 'block';
+    document.getElementById('kk-scan-feedback').innerHTML = '';
+  }
+  renderStocktakeSheet();
+}
+
+function renderStocktakeSheet() {
+  var lines = STATE.stocktake.lines || [];
+  var total = lines.length;
+  var scanned = lines.filter(function (x) { return x.counted; }).length;
+  var matched = lines.filter(function (x) { return x.counted && x.diff === 0; }).length;
+  var diffs = lines.filter(function (x) { return x.counted && x.diff !== 0; }).length;
+  var pending = total - scanned;
+  var pct = total ? Math.round((scanned / total) * 100) : 0;
+
+  var scopeName = STATE.stocktake.loc !== 'ALL'
+    ? ('kệ ' + STATE.stocktake.loc)
+    : (STATE.stocktake.zone !== 'ALL' ? (STATE.stocktake.wh + ' • ' + STATE.stocktake.zone) : ('Kho ' + STATE.stocktake.wh));
+
+  var titleEl = document.getElementById('kk-progress-title');
+  if (titleEl) titleEl.textContent = '📊 Tiến độ quét kiểm kê (' + scopeName + '): Đã quét ' + scanned + ' / ' + total + ' lô (' + pct + '%)';
+  var barEl = document.getElementById('kk-progress-bar');
+  if (barEl) barEl.style.width = pct + '%';
+  var badgesEl = document.getElementById('kk-progress-badges');
+  if (badgesEl) {
+    badgesEl.innerHTML =
+      '<span class="badge badge-success">✅ Khớp: ' + matched + '</span>' +
+      '<span class="badge badge-danger">⚠️ Lệch: ' + diffs + '</span>' +
+      '<span class="badge badge-neutral">⏳ Chưa quét: ' + pending + '</span>';
+  }
+
+  var tbody = document.getElementById('kk-sheet-tbody');
+  if (tbody) {
+    var activeLot = document.getElementById('kk-cur-lot') ? document.getElementById('kk-cur-lot').value : '';
+    tbody.innerHTML = lines.length ? lines.map(function (ln) {
+      var stBadge = !ln.counted
+        ? '<span class="badge badge-neutral">⏳ Chưa quét</span>'
+        : (ln.diff === 0 ? '<span class="badge badge-success">✅ Khớp</span>' : '<span class="badge badge-danger">⚠️ Lệch</span>');
+      var uomTxt = !ln.counted ? '<span style="color:var(--muted);">—</span>' : (
+        '<strong>' + fmtNumVN(ln.real_qty) + ' ' + esc(ln.don_vi_tinh) + '</strong>' +
+        (ln.use_uom2 ? ('<div style="font-size:10.5px;color:#92400E;">(' + fmtNumVN(ln.uom1_qty) + ' ' + esc(ln.don_vi_tinh) + ' + ' + fmtNumVN(ln.uom2_qty) + ' ' + esc(ln.uom2_name) + ' | 1=' + fmtNumVN(ln.uom2_ratio) + ')</div>') : '')
+      );
+      var diffTxt = !ln.counted ? '<span style="color:var(--muted);">—</span>' : (
+        ln.diff === 0 ? '<span style="color:var(--success);font-weight:700;">0</span>'
+          : '<span style="color:var(--danger);font-weight:800;">' + (ln.diff > 0 ? '+' : '') + fmtNumVN(ln.diff) + '</span>'
+      );
+      var rowBg = ln.ma_lo === activeLot ? 'background:#EFF6FF;' : (ln.counted && ln.diff !== 0 ? 'background:#FEF2F2;' : (ln.counted ? 'background:#F0FDF4;' : ''));
+      return '<tr style="' + rowBg + '">' +
+        '<td>' + stBadge + '</td>' +
+        '<td class="mono"><strong style="color:var(--navy);">' + esc(ln.vi_tri_id) + '</strong><br><small style="color:var(--primary);">' + esc(ln.ma_lo) + '</small></td>' +
+        '<td><strong>' + esc(ln.ma_hang) + '</strong> — ' + esc(ln.ten_hang) +
+          '<div style="font-size:11px;color:var(--muted);">Chủng loại: <code>' + esc(ln.cat_label) + '</code> • Quy cách: ' + esc(ln.quy_cach) + '</div></td>' +
+        '<td class="mono"><strong>' + fmtNumVN(ln.sys_qty) + '</strong> ' + esc(ln.don_vi_tinh) + '</td>' +
+        '<td>' + uomTxt + '</td>' +
+        '<td class="mono">' + diffTxt + '</td>' +
+        '<td><button type="button" class="btn btn-sm ' + (ln.counted ? '' : 'btn-primary') + '" onclick="openStocktakeLine(\'' + esc(ln.ma_lo) + '\')">' + (ln.counted ? '✏️ Sửa đếm' : '📋 Kiểm đếm') + '</button></td>' +
+      '</tr>';
+    }).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:16px;">Không có lô hàng tồn kho nào trong phạm vi đã chọn.</td></tr>';
+  }
+
+  var sumEl = document.getElementById('kk-approve-summary');
+  if (sumEl) {
+    sumEl.innerHTML = diffs > 0
+      ? ('Phát hiện <strong style="color:var(--danger);">' + diffs + ' dòng chênh lệch</strong> sẵn sàng duyệt ghi sổ <code>DIEU_CHINH</code> (chỉ <strong>MANAGER / ADMIN</strong>).')
+      : ('Đã kiểm đếm <strong>' + scanned + '/' + total + '</strong> lô — chưa có dòng chênh lệch cần điều chỉnh.');
+  }
+}
+
+function openStocktakeLine(maLo) {
+  var ln = (STATE.stocktake.lines || []).find(function (x) { return x.ma_lo === maLo; });
+  if (!ln) return;
+  var sku = (STATE.db.mat_hang || []).find(function (m) { return m.sku_id === ln.sku_id; });
+  var guess = guessSecondaryUom(sku, ln);
+
+  document.getElementById('kk-empty-hint').style.display = 'none';
+  document.getElementById('kk-active-form').style.display = 'block';
+  document.getElementById('kk-cur-lot').value = ln.ma_lo;
+  document.getElementById('kk-item-info-card').innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">' +
+      '<strong style="color:var(--primary);font-family:monospace;">' + esc(ln.ma_lo) + '</strong>' +
+      '<span class="badge badge-info" style="font-family:monospace;">📍 ' + esc(ln.vi_tri_id) + '</span>' +
+    '</div>' +
+    '<div style="font-weight:800;color:var(--navy);">' + esc(ln.ma_hang) + ' — ' + esc(ln.ten_hang) + '</div>' +
+    '<div style="font-size:11.5px;color:var(--muted);">' +
+      'Chủng loại: <code>' + esc(ln.cat_label) + '</code> • Quy cách: <strong>' + esc(ln.quy_cach) + '</strong>' +
+      (ln.han_su_dung ? (' • HSD: <strong>' + fmtDateVN(ln.han_su_dung) + '</strong>') : '') +
+    '</div>';
+
+  document.getElementById('kk-uom1-label-sys').textContent = ln.don_vi_tinh;
+  document.getElementById('kk-uom1-label').textContent = ln.don_vi_tinh;
+  document.getElementById('kk-sys-qty').value = fmtNumVN(ln.sys_qty) + ' ' + ln.don_vi_tinh;
+  document.getElementById('kk-real-uom1').value = ln.counted ? ln.uom1_qty : ln.sys_qty;
+
+  var use2 = Boolean(ln.use_uom2);
+  document.getElementById('kk-use-uom2').checked = use2;
+  document.getElementById('kk-uom2-box').style.display = use2 ? 'block' : 'none';
+  document.getElementById('kk-uom2-name').value = ln.uom2_name || guess.uom2;
+  document.getElementById('kk-uom2-ratio').value = ln.uom2_ratio > 0 && ln.use_uom2 ? ln.uom2_ratio : guess.ratio;
+  document.getElementById('kk-real-uom2').value = ln.counted ? ln.uom2_qty : 0;
+  document.getElementById('kk-reason').value = ln.reason || 'Hao hụt tự nhiên / Hư hỏng';
+
+  recalcStocktakeCount();
+  renderStocktakeSheet();
+  try { document.getElementById('kk-count-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+}
+
+function toggleStocktakeUom2() {
+  var on = document.getElementById('kk-use-uom2').checked;
+  document.getElementById('kk-uom2-box').style.display = on ? 'block' : 'none';
+  recalcStocktakeCount();
+}
+
+function recalcStocktakeCount() {
+  var maLo = document.getElementById('kk-cur-lot').value;
+  var ln = (STATE.stocktake.lines || []).find(function (x) { return x.ma_lo === maLo; });
+  if (!ln) return null;
+  var u1 = Math.max(0, Number(document.getElementById('kk-real-uom1').value) || 0);
+  var use2 = document.getElementById('kk-use-uom2').checked;
+  var u2Name = String(document.getElementById('kk-uom2-name').value || '').trim() || 'đơn vị lẻ';
+  var ratio = Math.max(0.0001, Number(document.getElementById('kk-uom2-ratio').value) || 1);
+  var u2 = use2 ? Math.max(0, Number(document.getElementById('kk-real-uom2').value) || 0) : 0;
+  var totalReal = round2(u1 + (use2 ? (u2 / ratio) : 0));
+  var diff = round2(totalReal - ln.sys_qty);
+
+  var convEl = document.getElementById('kk-uom2-converted-preview');
+  if (convEl) {
+    convEl.textContent = use2
+      ? ('Quy đổi: ' + fmtNumVN(u1) + ' ' + ln.don_vi_tinh + ' + (' + fmtNumVN(u2) + ' ' + u2Name + ' ÷ ' + fmtNumVN(ratio) + ') = ' + fmtNumVN(totalReal) + ' ' + ln.don_vi_tinh)
+      : '';
+  }
+
+  var diffBox = document.getElementById('kk-diff-preview');
+  var rGroup = document.getElementById('kk-reason-group');
+  if (diff === 0) {
+    diffBox.innerHTML = '<span style="color:var(--success);">✅ Khớp tồn sổ sách (Thực tế: ' + fmtNumVN(totalReal) + ' ' + esc(ln.don_vi_tinh) + ' • Chênh lệch: 0)</span>';
+    if (rGroup) rGroup.style.display = 'none';
+  } else {
+    diffBox.innerHTML = '<span style="color:var(--danger);">⚠️ Chênh lệch kiểm kê: ' + (diff > 0 ? '+' : '') + fmtNumVN(diff) + ' ' + esc(ln.don_vi_tinh) + ' (Thực tế: ' + fmtNumVN(totalReal) + ' vs Sổ sách: ' + fmtNumVN(ln.sys_qty) + ')</span>';
+    if (rGroup) rGroup.style.display = 'block';
+  }
+  return { u1: u1, use2: use2, u2Name: u2Name, ratio: ratio, u2: u2, totalReal: totalReal, diff: diff };
+}
+
+function confirmStocktakeLineCount() {
+  var maLo = document.getElementById('kk-cur-lot').value;
+  var ln = (STATE.stocktake.lines || []).find(function (x) { return x.ma_lo === maLo; });
+  if (!ln) return;
+  var calc = recalcStocktakeCount();
+  if (!calc) return;
+  ln.counted = true;
+  ln.uom1_qty = calc.u1;
+  ln.use_uom2 = calc.use2;
+  ln.uom2_name = calc.u2Name;
+  ln.uom2_ratio = calc.ratio;
+  ln.uom2_qty = calc.u2;
+  ln.real_qty = calc.totalReal;
+  ln.diff = calc.diff;
+  ln.reason = document.getElementById('kk-reason').value;
+  renderStocktakeSheet();
+  showToast('Đã lưu kiểm đếm lô ' + ln.ma_lo + ' (' + fmtNumVN(ln.real_qty) + ' ' + ln.don_vi_tinh + ')!');
+}
+
+function handleStocktakeScan(raw) {
+  var code = String(raw || '').trim();
+  if (!code || !STATE.db) return;
+  var up = code.toUpperCase();
+  var cleanLoc = up.indexOf('LOC:') === 0 ? code.slice(4).trim() : code;
+  var cleanLot = up.indexOf('LOT:') === 0 ? code.slice(4).trim() : code;
+  var cleanItem = up.indexOf('ITEM:') === 0 ? code.slice(5).trim() : (up.indexOf('SKU:') === 0 ? code.slice(4).trim() : code);
+  var fb = document.getElementById('kk-scan-feedback');
+
+  // 1. Quet LOCATOR -> Chuyen pham vi Phieu Kiem ke sang dung Ke do
+  var locObj = (STATE.db.vi_tri || []).find(function (v) { return v.ma_vi_tri.toUpperCase() === cleanLoc.toUpperCase(); });
+  if (up.indexOf('LOC:') === 0 || locObj) {
+    if (!locObj) { fb.innerHTML = '<span style="color:var(--danger);">❌ Không tìm thấy vị trí ' + esc(cleanLoc) + '</span>'; return; }
+    document.getElementById('kk-wh-select').value = locObj.kho_id;
+    onStocktakeWhChange(false);
+    document.getElementById('kk-loc-select').value = locObj.vi_tri_id;
+    initStocktakeSheet(false);
+    fb.innerHTML = '<div style="padding:7px 9px;border-radius:8px;background:#ECFDF5;border:1px solid #6EE7B7;color:#065F46;">📍 Đã chọn kiểm kê kệ <strong>' + esc(locObj.ma_vi_tri) + '</strong> (' + STATE.stocktake.lines.length + ' lô trong kệ). Hãy quét các mã Item/Lot trên kệ!</div>';
+    if (STATE.stocktake.lines.length === 1) openStocktakeLine(STATE.stocktake.lines[0].ma_lo);
+    return;
+  }
+
+  // 2. Quet LOT -> Mo dung dong Lo trong Phieu Kiem ke
+  var lineLot = (STATE.stocktake.lines || []).find(function (x) { return x.ma_lo.toUpperCase() === cleanLot.toUpperCase(); });
+  if (lineLot) {
+    fb.innerHTML = '<div style="padding:7px 9px;border-radius:8px;background:#ECFDF5;border:1px solid #6EE7B7;color:#065F46;">✅ Đã nhận diện lô <strong>' + esc(lineLot.ma_lo) + '</strong> tại kệ <code>' + esc(lineLot.vi_tri_id) + '</code> — nhập số lượng bên phải!</div>';
+    openStocktakeLine(lineLot.ma_lo);
+    return;
+  }
+
+  // 3. Quet ITEM -> Tim tat ca lo cua Item trong Phieu Kiem ke (uu tien lo chua quet)
+  var matchingLines = (STATE.stocktake.lines || []).filter(function (x) { return x.ma_hang.toUpperCase() === cleanItem.toUpperCase() || x.sku_id.toUpperCase() === cleanItem.toUpperCase(); });
+  if (matchingLines.length) {
+    var target = matchingLines.find(function (x) { return !x.counted; }) || matchingLines[0];
+    fb.innerHTML = '<div style="padding:7px 9px;border-radius:8px;background:#ECFDF5;border:1px solid #6EE7B7;color:#065F46;">✅ Đã nhận diện Item <strong>' + esc(target.ma_hang) + '</strong> (' + matchingLines.length + ' lô trong phạm vi kiểm kê) → Đang mở lô <code>' + esc(target.ma_lo) + '</code>!</div>';
+    openStocktakeLine(target.ma_lo);
+    return;
+  }
+
+  // Ngoai pham vi kiem ke hien tai
+  fb.innerHTML = '<div style="padding:7px 9px;border-radius:8px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;">⚠️ Mã <code>' + esc(code) + '</code> không thuộc phạm vi kệ/kho đang kiểm kê hiện tại (hoặc đã hết tồn). Hãy đổi phạm vi Kho/Kệ hoặc quét lại!</div>';
+}
+
+function startStocktakeCamera() {
+  var stEl = document.getElementById('kk-cam-status');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (stEl) { stEl.style.display = 'block'; stEl.style.background = '#FEF2F2'; stEl.style.color = '#991B1B'; stEl.innerHTML = 'ℹ️ Hãy dùng nút <strong>📸 Chụp ảnh QR</strong> hoặc mở bản GitHub Pages HTTPS để dùng Camera trực tiếp.'; }
+    return;
+  }
+  var box = document.getElementById('kk-inline-cam-box');
+  var vid = document.getElementById('kk-inline-video');
+  document.getElementById('btn-kk-start-cam').style.display = 'none';
+  document.getElementById('btn-kk-stop-cam').style.display = 'inline-flex';
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
+    .catch(function () { return navigator.mediaDevices.getUserMedia({ video: true, audio: false }); })
+    .then(function (stream) {
+      STATE.stocktake.stream = stream;
+      STATE.stocktake.running = true;
+      vid.srcObject = stream;
+      box.style.display = 'block';
+      if (stEl) stEl.style.display = 'none';
+      vid.play().catch(function () {});
+      try { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+      if (STATE.stocktake.timer) clearInterval(STATE.stocktake.timer);
+      STATE.stocktake.timer = setInterval(function () {
+        if (!STATE.stocktake.running) return;
+        var txt = decodeFromVideoElement(vid);
+        if (txt) {
+          document.getElementById('kk-scan-input').value = txt;
+          handleStocktakeScan(txt);
+          stopStocktakeCamera();
+        }
+      }, 300);
+    }).catch(function () {
+      stopStocktakeCamera();
+      if (stEl) { stEl.style.display = 'block'; stEl.style.background = '#FEF2F2'; stEl.style.color = '#991B1B'; stEl.innerHTML = '⚠️ Không mở được Camera trực tiếp — hãy dùng nút <strong>📸 Chụp ảnh QR</strong>.'; }
+    });
+}
+
+function captureStocktakeCamFrame() {
+  var vid = document.getElementById('kk-inline-video');
+  if (!vid || !STATE.stocktake.running) return;
+  var txt = decodeFromVideoElement(vid);
+  if (txt) {
+    document.getElementById('kk-scan-input').value = txt;
+    handleStocktakeScan(txt);
+    stopStocktakeCamera();
+  } else {
+    showToast('Chưa nhận thấy mã QR trong khung xanh — giữ thẳng và bấm OK lại.', true);
+  }
+}
+
+function stopStocktakeCamera() {
+  if (STATE.stocktake.timer) { clearInterval(STATE.stocktake.timer); STATE.stocktake.timer = null; }
+  if (STATE.stocktake.stream) {
+    try { STATE.stocktake.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    STATE.stocktake.stream = null;
+  }
+  STATE.stocktake.running = false;
+  var vid = document.getElementById('kk-inline-video');
+  if (vid) vid.srcObject = null;
+  var box = document.getElementById('kk-inline-cam-box');
+  if (box) box.style.display = 'none';
+  var b1 = document.getElementById('btn-kk-start-cam'), b2 = document.getElementById('btn-kk-stop-cam');
+  if (b1) b1.style.display = 'inline-flex';
+  if (b2) b2.style.display = 'none';
+}
+
+function scanStocktakeQrFromFile(input) {
+  if (!input.files || !input.files[0]) return;
+  var fb = document.getElementById('kk-scan-feedback');
+  fb.innerHTML = '<span style="color:var(--primary);font-weight:700;">⏳ Đang giải mã QR kiểm kê...</span>';
+  decodeQrImageSmart(input.files[0]).then(function (txt) {
+    document.getElementById('kk-scan-input').value = txt;
+    handleStocktakeScan(txt);
+  }).catch(function (err) {
+    fb.innerHTML = '<span style="color:var(--danger);">❌ ' + esc((err && err.message) || 'Không đọc được mã QR trong ảnh.') + '</span>';
+  });
+  input.value = '';
+}
+
+function submitStocktakeBatchAdjust() {
   if (STATE.submitting) return;
   showInlineError('err-audit', '');
   if (currentRole() !== 'ADMIN' && currentRole() !== 'MANAGER') {
-    showInlineError('err-audit', 'Chỉ MANAGER / ADMIN mới có quyền duyệt điều chỉnh kiểm kê!');
+    showInlineError('err-audit', 'Chỉ MANAGER / ADMIN mới có quyền duyệt điều chỉnh kiểm kê vào Sổ cái!');
     return;
   }
-  var maLo = document.getElementById('audit-lot-select').value;
-  var lot = STATE.db.lo_hang.find(function (l) { return l.ma_lo === maLo; });
-  var real = Number(document.getElementById('audit-real-qty').value);
-  if (!lot || real === Number(lot.so_luong_ton)) {
-    showInlineError('err-audit', 'Tồn thực tế khớp hệ thống, không cần điều chỉnh.');
+  var toAdjust = (STATE.stocktake.lines || []).filter(function (ln) { return ln.counted && ln.diff !== 0; });
+  if (!toAdjust.length) {
+    showInlineError('err-audit', 'Chưa có dòng kiểm đếm nào phát sinh chênh lệch để duyệt điều chỉnh.');
     return;
   }
+  if (!confirm('Xác nhận duyệt ghi sổ DIEU_CHINH cho ' + toAdjust.length + ' dòng chênh lệch?')) return;
 
   STATE.submitting = true;
-  setBtnLoading('btn-approve-adjust', true, '⏳ Đang duyệt...', '✓ Duyệt điều chỉnh vào Sổ cái');
-  runTransaction('ADJUST', {
-    tx_id: makeTxId('TX-ADJ'), ma_lo: maLo, real_qty: real,
-    reason: document.getElementById('audit-reason').value
-  }).then(function (res) {
-    STATE.db = res.data;
+  setBtnLoading('btn-approve-adjust', true, '⏳ Đang duyệt ' + toAdjust.length + ' dòng...', '✓ Duyệt điều chỉnh vào Sổ cái');
+  var note = String(document.getElementById('kk-note').value || '').trim();
+  var chain = Promise.resolve();
+  var lastData = null;
+  toAdjust.forEach(function (ln) {
+    chain = chain.then(function () {
+      var uomNote = ln.use_uom2 ? (' [Đếm 2 ĐVT: ' + ln.uom1_qty + ' ' + ln.don_vi_tinh + ' + ' + ln.uom2_qty + ' ' + ln.uom2_name + ', tỷ trọng 1=' + ln.uom2_ratio + ']') : '';
+      return runTransaction('ADJUST', {
+        tx_id: makeTxId('TX-ADJ'),
+        ma_lo: ln.ma_lo,
+        real_qty: ln.real_qty,
+        reason: (ln.reason || 'Kiểm kê chênh lệch') + uomNote + (note ? (' (' + note + ')') : '')
+      }).then(function (res) { if (res && res.data) lastData = res.data; });
+    });
+  });
+
+  chain.then(function () {
     STATE.submitting = false;
     setBtnLoading('btn-approve-adjust', false, null, '✓ Duyệt điều chỉnh vào Sổ cái');
+    if (lastData) STATE.db = lastData;
     renderAll();
-    showToast('Đã duyệt bút toán DIEU_CHINH cho lô ' + maLo);
+    initStocktakeSheet(true);
+    showToast('✅ Đã duyệt ghi sổ DIEU_CHINH cho ' + toAdjust.length + ' dòng kiểm kê!');
   }).catch(function (err) {
     STATE.submitting = false;
     setBtnLoading('btn-approve-adjust', false, null, '✓ Duyệt điều chỉnh vào Sổ cái');
     showInlineError('err-audit', err.message || String(err));
     showToast(err.message || String(err), true);
   });
+}
+
+function printStocktakeSheetA4() {
+  var lines = STATE.stocktake.lines || [];
+  var cfg = getCompanyConfig();
+  var note = String(document.getElementById('kk-note').value || 'Kiểm kê định kỳ');
+  var scopeName = STATE.stocktake.loc !== 'ALL' ? ('Vị trí ' + STATE.stocktake.loc) : (STATE.stocktake.zone !== 'ALL' ? (STATE.stocktake.wh + ' — ' + STATE.stocktake.zone) : ('Toàn bộ Kho ' + STATE.stocktake.wh));
+  var scanned = lines.filter(function (x) { return x.counted; }).length;
+  var rowsHtml = lines.map(function (ln, idx) {
+    var realStr = ln.counted
+      ? (fmtNumVN(ln.real_qty) + ' ' + esc(ln.don_vi_tinh) + (ln.use_uom2 ? ('<br><small>(' + fmtNumVN(ln.uom1_qty) + ' ' + esc(ln.don_vi_tinh) + ' + ' + fmtNumVN(ln.uom2_qty) + ' ' + esc(ln.uom2_name) + ', 1=' + fmtNumVN(ln.uom2_ratio) + ')</small>') : ''))
+      : 'Chưa đếm';
+    var diffStr = ln.counted ? ((ln.diff > 0 ? '+' : '') + fmtNumVN(ln.diff)) : '—';
+    return '<tr>' +
+      '<td style="text-align:center;">' + (idx + 1) + '</td>' +
+      '<td><strong>' + esc(ln.vi_tri_id) + '</strong><br><small>' + esc(ln.ma_lo) + '</small></td>' +
+      '<td><strong>' + esc(ln.ma_hang) + '</strong> — ' + esc(ln.ten_hang) + '<br><small>' + esc(ln.cat_label) + ' • ' + esc(ln.quy_cach) + '</small></td>' +
+      '<td style="text-align:right;">' + fmtNumVN(ln.sys_qty) + ' ' + esc(ln.don_vi_tinh) + '</td>' +
+      '<td style="text-align:right;">' + realStr + '</td>' +
+      '<td style="text-align:right;font-weight:700;color:' + (ln.diff !== 0 ? '#DC2626' : '#059669') + ';">' + diffStr + '</td>' +
+      '<td>' + esc(ln.counted && ln.diff !== 0 ? ln.reason : (ln.counted ? 'Khớp' : '')) + '</td>' +
+    '</tr>';
+  }).join('');
+  var html = '<html><head><meta charset="UTF-8"><title>Biên bản Kiểm kê Kho — ' + esc(cfg.company_name) + '</title>' +
+    '<style>@page{size:A4 landscape;margin:12mm;}body{font-family:Segoe UI,Arial,sans-serif;font-size:11.5px;color:#0F172A;}table{width:100%;border-collapse:collapse;margin-top:10px;}th,td{border:1px solid #94A3B8;padding:6px 7px;vertical-align:top;}th{background:#083970;color:#fff;font-size:11px;}.sig{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:22px;text-align:center;}</style></head><body>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #083970;padding-bottom:8px;">' +
+      '<div style="display:flex;align-items:center;gap:10px;">' + getCompanyLogoHtmlForPrint() + '<div><div style="font-size:14px;font-weight:800;color:#083970;">' + esc(cfg.company_name.toUpperCase()) + '</div><div style="font-size:11px;color:#475569;">' + esc(cfg.department) + '</div></div></div>' +
+      '<div style="text-align:right;font-size:11px;"><div>Thời gian lập: <strong>' + fmtNowFullVN() + '</strong></div><div>Người kiểm kê: <strong>' + esc(currentOperatorLabel()) + '</strong></div></div>' +
+    '</div>' +
+    '<h2 style="text-align:center;color:#083970;margin:12px 0 4px;">BIÊN BẢN KIỂM KÊ TỒN KHO THỰC TẾ</h2>' +
+    '<div style="text-align:center;font-size:12px;color:#475569;">Phạm vi: <strong>' + esc(scopeName) + '</strong> • Đợt: <strong>' + esc(note) + '</strong> • Tiến độ: <strong>' + scanned + '/' + lines.length + ' lô đã quét</strong></div>' +
+    '<table><thead><tr><th>STT</th><th>Vị trí &amp; Mã Lot</th><th>Hàng hóa / Chủng loại / Quy cách</th><th>SL Sổ sách</th><th>SL Thực tế (1/2 ĐVT)</th><th>Chênh lệch</th><th>Ghi chú / Nguyên nhân</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+    '<div class="sig"><div><strong>Người kiểm kê</strong><br><small>(Ký, ghi rõ họ tên)</small><br><br><br>' + esc(STATE.user ? STATE.user.ho_ten : '') + '</div><div><strong>Thủ kho</strong><br><small>(Ký xác nhận)</small></div><div><strong>Kế toán kho</strong><br><small>(Ký kiểm soát)</small></div><div><strong>Trưởng bộ phận / GĐ</strong><br><small>(Ký duyệt điều chỉnh)</small></div></div>' +
+    '<script>window.print();<\/script></body></html>';
+  var w = window.open('', '_blank', 'width=1024,height=720');
+  w.document.write(html);
+  w.document.close();
 }
 
 function setAlertFilter(f, btn) {
