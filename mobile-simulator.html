@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartStock — Giả lập Khung hình Điện thoại</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0F172A; color: #E2E8F0; min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; padding: 14px;
+    }
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+      background: #1E293B; border: 1px solid rgba(255,255,255,0.12);
+      padding: 10px 16px; border-radius: 12px; margin-bottom: 16px; width: 100%; max-width: 960px;
+    }
+    .toolbar h1 { font-size: 14px; font-weight: 800; color: #FFCC4E; margin-right: 8px; }
+    select, button {
+      background: #0F172A; color: #fff; border: 1px solid #334155;
+      padding: 7px 11px; border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    button:hover { background: #153c88; border-color: #60A5FA; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: #064E3B; color: #6EE7B7; }
+    .badge.warn { background: #7F1D1D; color: #FCA5A5; }
+    .bezel {
+      background: #020617; border: 10px solid #334155; border-radius: 36px;
+      padding: 12px 8px 16px; box-shadow: 0 25px 60px rgba(0,0,0,0.55);
+      display: flex; flex-direction: column; align-items: center; transition: all 0.2s;
+    }
+    .bezel.desktop { border-radius: 12px; border-width: 4px; padding: 4px; }
+    .notch { width: 110px; height: 14px; background: #1E293B; border-radius: 999px; margin-bottom: 8px; }
+    .bezel.desktop .notch { display: none; }
+    iframe {
+      border: none; border-radius: 22px; background: #fff; display: block;
+      transition: width 0.2s, height 0.2s;
+    }
+    .bezel.desktop iframe { border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <h1>📱 SmartStock Mobile Simulator</h1>
+    <select id="device-select" onchange="applyDevice()">
+      <option value="390x844">iPhone 14/15 Pro (390 × 844)</option>
+      <option value="375x667">iPhone SE (375 × 667)</option>
+      <option value="360x780">Samsung Galaxy S23 (360 × 780)</option>
+      <option value="412x915">Pixel 7 / Android Lớn (412 × 915)</option>
+      <option value="768x1024">iPad Mini (768 × 1024)</option>
+      <option value="1341x800">Desktop Chuẩn (1341 × 800)</option>
+    </select>
+    <button onclick="rotateDevice()">🔄 Xoay màn hình</button>
+    <button onclick="checkOverflow()">📐 Kiểm tra tràn ngang</button>
+    <button onclick="document.getElementById('sim-frame').contentWindow.location.reload()">↻ Tải lại</button>
+    <span class="badge" id="dim-badge">390 × 844</span>
+    <span class="badge" id="overflow-badge">Chưa kiểm tra tràn</span>
+  </div>
+
+  <div class="bezel" id="bezel">
+    <div class="notch"></div>
+    <iframe id="sim-frame" src="/preview.html" width="390" height="844"></iframe>
+  </div>
+
+  <script>
+    var rotated = false;
+    function applyDevice() {
+      var val = document.getElementById('device-select').value.split('x');
+      var w = rotated ? +val[1] : +val[0];
+      var h = rotated ? +val[0] : +val[1];
+      var frame = document.getElementById('sim-frame');
+      frame.width = w;
+      frame.height = h;
+      document.getElementById('dim-badge').textContent = w + ' × ' + h;
+      document.getElementById('bezel').classList.toggle('desktop', w >= 1000);
+      setTimeout(checkOverflow, 250);
+    }
+    function rotateDevice() {
+      rotated = !rotated;
+      applyDevice();
+    }
+    function checkOverflow() {
+      var badge = document.getElementById('overflow-badge');
+      try {
+        var doc = document.getElementById('sim-frame').contentDocument;
+        var sw = doc.documentElement.scrollWidth;
+        var cw = doc.documentElement.clientWidth;
+        var modal = doc.querySelector('.modal-backdrop.open .modal');
+        var mOverflow = modal ? (modal.scrollWidth > modal.clientWidth + 1) : false;
+        if (sw > cw + 1 || mOverflow) {
+          badge.className = 'badge warn';
+          badge.textContent = '⚠️ Tràn ngang! (' + sw + ' > ' + cw + (mOverflow ? ', Modal tràn' : '') + ')';
+        } else {
+          badge.className = 'badge';
+          badge.textContent = '✓ Không tràn ngang (' + cw + 'px)';
+        }
+      } catch (e) {
+        badge.textContent = 'Không đọc được iframe';
+      }
+    }
+  </script>
+</body>
+</html>

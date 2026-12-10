@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bảng 24 Mã QR Kiểm thử — SmartStock HAUI</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Segoe UI", Roboto, Arial, sans-serif; background: #F1F5F9; color: #0F172A; padding: 16px; }
+    .header {
+      background: linear-gradient(90deg, #083970, #153c88); color: #fff;
+      padding: 16px 20px; border-radius: 12px; border-bottom: 4px solid #ffcc4e;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      margin-bottom: 14px;
+    }
+    .header h1 { font-size: 19px; font-weight: 800; }
+    .header p { font-size: 12.5px; color: #DBEAFE; margin-top: 3px; }
+    .controls {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+      background: #fff; padding: 12px 14px; border-radius: 10px; border: 1px solid #E2E8F0; margin-bottom: 16px;
+    }
+    .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill {
+      padding: 7px 13px; border-radius: 999px; border: 1px solid #CBD5E1; background: #fff;
+      font-size: 12.5px; font-weight: 700; color: #475569; cursor: pointer;
+    }
+    .pill.active { background: #153c88; color: #fff; border-color: #153c88; }
+    .btn {
+      padding: 8px 14px; border-radius: 8px; border: none; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; background: #0D9488; color: #fff; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-navy { background: #083970; }
+    .section-title {
+      font-size: 14.5px; font-weight: 800; color: #083970; margin: 16px 0 10px;
+      padding-left: 10px; border-left: 4px solid #ffcc4e;
+    }
+    .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .qr-card {
+      background: #fff; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 12px;
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      page-break-inside: avoid; box-shadow: 0 2px 5px rgba(15,23,42,0.05);
+    }
+    .qr-card.loc { border-top: 4px solid #153c88; }
+    .qr-card.item { border-top: 4px solid #0D9488; }
+    .qr-card.lot { border-top: 4px solid #D97706; }
+    .qr-badge {
+      font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; margin-bottom: 8px;
+    }
+    .qr-card.loc .qr-badge { background: #EFF6FF; color: #153c88; }
+    .qr-card.item .qr-badge { background: #CCFBF1; color: #0F766E; }
+    .qr-card.lot .qr-badge { background: #FEF3C7; color: #B45309; }
+    .qr-box { padding: 6px; background: #fff; border: 1px solid #E2E8F0; border-radius: 8px; margin-bottom: 8px; }
+    .qr-code-text { font-family: monospace; font-size: 11.5px; font-weight: 800; color: #0F172A; word-break: break-all; margin-bottom: 4px; }
+    .qr-desc { font-size: 11.5px; color: #334155; font-weight: 600; margin-bottom: 4px; }
+    .qr-note { font-size: 10.5px; color: #64748B; }
+    @media print {
+      body { background: #fff; padding: 8px; }
+      .no-print { display: none !important; }
+      .qr-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+      .qr-card { padding: 8px; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>📋 Bảng 24 Mã QR Kiểm thử SmartStock — Công ty HAUI</h1>
+      <p>Mở trang này trên máy tính rồi dùng điện thoại giơ camera quét trực tiếp (hoặc in khổ A4 dán lên quầy kệ) để kiểm thử đối chiếu Vị trí, Item và HSD/Ngày nhập Lô.</p>
+    </div>
+    <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn" onclick="window.print()">🖨️ In bảng QR khổ A4</button>
+      <a class="btn btn-navy" href="/preview.html">← Về SmartStock</a>
+    </div>
+  </div>
+
+  <div class="controls no-print">
+    <div class="pills">
+      <button class="pill active" onclick="filterGroup('ALL', this)">Tất cả (24 mã QR)</button>
+      <button class="pill" onclick="filterGroup('LOC', this)">📍 8 Vị trí Quầy Kệ (LOC)</button>
+      <button class="pill" onclick="filterGroup('ITEM', this)">📦 8 Mã Item (Đối chiếu vị trí)</button>
+      <button class="pill" onclick="filterGroup('LOT', this)">🏷️ 8 Mã Lô (Kiểm tra HSD &amp; Ngày nhập)</button>
+    </div>
+    <span style="font-size:12px;color:#64748B;">Dữ liệu đồng bộ trực tiếp từ <code>data/haui-dataset.json</code></span>
+  </div>
+
+  <div id="qr-sheet-root">Đang tải danh sách mã QR kiểm thử...</div>
+
+  <script>
+    var CURRENT_GROUP = 'ALL';
+    var SHEET_DATA = [];
+
+    function filterGroup(grp, btn) {
+      CURRENT_GROUP = grp;
+      document.querySelectorAll('.pill').forEach(function (p) { p.classList.remove('active'); });
+      if (btn) btn.classList.add('active');
+      renderSheet();
+    }
+
+    function renderSheet() {
+      var root = document.getElementById('qr-sheet-root');
+      var groups = [
+        { key: 'LOC', title: '📍 NHÓM 1: 8 MÃ QR VỊ TRÍ QUẦY KỆ (LOC) — Quét để xem danh sách hàng đang đặt trên kệ' },
+        { key: 'ITEM', title: '📦 NHÓM 2: 8 MÃ QR ITEM (8 SỐ) — Quét để hiện tất cả Mã Lot & Vị trí kệ trên phần mềm đối chiếu thực tế' },
+        { key: 'LOT', title: '🏷️ NHÓM 3: 8 MÃ QR LÔ HÀNG (LOT) — Quét để kiểm tra Hạn sử dụng (HSD), Thời gian nhập kho & FIFO' }
+      ];
+      var html = '';
+      var qrQueue = [];
+      groups.forEach(function (g) {
+        if (CURRENT_GROUP !== 'ALL' && CURRENT_GROUP !== g.key) return;
+        var list = SHEET_DATA.filter(function (x) { return x.type === g.key; });
+        html += '<div class="section-title">' + g.title + '</div><div class="qr-grid">';
+        list.forEach(function (x, i) {
+          var domId = 'qr-' + g.key + '-' + i;
+          qrQueue.push({ id: domId, text: x.code });
+          html += '<div class="qr-card ' + g.key.toLowerCase() + '">' +
+            '<span class="qr-badge">' + x.badge + '</span>' +
+            '<div class="qr-box"><div id="' + domId + '"></div></div>' +
+            '<div class="qr-code-text">' + x.code + '</div>' +
+            '<div class="qr-desc">' + x.title + '</div>' +
+            '<div class="qr-note">' + x.note + '</div>' +
+          '</div>';
+        });
+        html += '</div>';
+      });
+      root.innerHTML = html;
+      qrQueue.forEach(function (q) {
+        var el = document.getElementById(q.id);
+        if (el && typeof QRCode !== 'undefined') {
+          new QRCode(el, { text: q.text, width: 136, height: 136, colorDark: '#0F172A', colorLight: '#FFFFFF' });
+        }
+      });
+    }
+
+    fetch('/data/haui-dataset.json').then(function (r) { return r.json(); }).then(function (ds) {
+      // 8 Locators (mix of occupied, empty, locked across K1, K2, K3)
+      var pickLocs = ['K1-A-K01-T1-01', 'K1-A-K02-T1-01', 'K1-A-K01-T2-01', 'K1-A-K11-T2-01', 'K2-B-K01-T1-01', 'K2-B-K04-T1-01', 'K3-C-B01-T1-01', 'K3-C-B09-T1-01'];
+      pickLocs.forEach(function (locId) {
+        var v = ds.vi_tri.find(function (x) { return x.vi_tri_id === locId; });
+        var lotsHere = ds.lo_hang.filter(function (l) { return l.vi_tri_id === locId && l.so_luong_ton > 0; });
+        SHEET_DATA.push({
+          type: 'LOC', badge: '📍 VỊ TRÍ • ' + (v ? v.kho_id : ''),
+          code: 'LOC:' + locId,
+          title: v ? v.ghi_chu : locId,
+          note: v && v.trang_thai === 'KHOA' ? 'Trạng thái: 🔒 Khóa thi công' : (lotsHere.length ? ('Đang chứa ' + lotsHere.length + ' lô (' + lotsHere[0].ma_hang + ')') : 'Trạng thái: ○ Trống (Sẵn sàng nhập/chuyển)')
+        });
+      });
+
+      // 8 Items (each has 4-5 lots across locators)
+      var pickItems = ['10101001', '10101002', '10201001', '20101001', '20101002', '20201001', '30101001', '30201001'];
+      pickItems.forEach(function (code) {
+        var m = ds.mat_hang.find(function (x) { return x.ma_hang === code; });
+        var lts = ds.lo_hang.filter(function (l) { return l.ma_hang === code && l.so_luong_ton > 0; });
+        var locs = lts.map(function (l) { return l.vi_tri_id; }).slice(0, 3).join(', ');
+        SHEET_DATA.push({
+          type: 'ITEM', badge: '📦 ITEM • ' + (m ? m.ma_loai_hang : ''),
+          code: 'ITEM:' + code,
+          title: m ? m.ten_hang : code,
+          note: lts.length + ' mã lô đang tồn tại: ' + locs + (lts.length > 3 ? '...' : '')
+        });
+      });
+
+      // 8 Lots (diverse expiry / aging / quality states)
+      var pickLotIndices = [0, 1, 2, 10, 35, 40, 60, 75];
+      pickLotIndices.forEach(function (idx) {
+        var l = ds.lo_hang[idx];
+        if (!l) return;
+        SHEET_DATA.push({
+          type: 'LOT', badge: '🏷️ LÔ • ' + l.kho_id + ' • ' + (l.chat_luong || 'Loại 1'),
+          code: 'LOT:' + l.ma_lo,
+          title: l.ma_hang + ' — ' + l.ten_hang,
+          note: 'Nhập: ' + l.ngay_nhap + ' | HSD: ' + (l.han_su_dung || 'Không') + ' | Kệ: ' + l.vi_tri_id
+        });
+      });
+
+      renderSheet();
+    }).catch(function (err) {
+      document.getElementById('qr-sheet-root').textContent = 'Lỗi tải dữ liệu QR: ' + err.message;
+    });
+  </script>
+</body>
+</html>

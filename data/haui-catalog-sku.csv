@@ -1,0 +1,53 @@
+﻿ma_hang,ma_loai_hang,ten_hang,don_vi_tinh,quan_ly_hsd,ton_toi_thieu,nguong_ton_lau_ngay,gia_von_tham_chieu,quy_cach
+10101001,1.01.01,Keo Epoxy 2 thành phần chịu lực (1kg),bộ,true,10,60,185000,"Đóng lon đôi A+B, bảo quản < 30°C"
+10101002,1.01.01,Keo silicone trung tính dán kính/kệ (Thùng 25 tuýp),thùng,true,5,45,1125000,"300ml/tuýp, HSD 12 tháng"
+10102001,1.01.02,Sơn chống gỉ Alkyd màu ghi (Lon 3L),lon,true,12,60,290000,"Sơn lót kim loại, đóng kín nắp"
+10102002,1.01.02,Dung dịch vệ sinh mạch điện tử (Thùng 12 bình),thùng,true,5,60,960000,"400ml/bình, bay hơi nhanh"
+10102003,1.01.02,Bình xịt chống gỉ RP7 300g (Thùng 12 chai),thùng,true,6,90,780000,"Bình áp suất, tránh nguồn nhiệt"
+10201001,1.02.01,Dầu thủy lực chống mài mòn VG46 (Can 20L),can,true,6,90,1450000,"ISO VG46, HSD 24 tháng"
+10201002,1.02.01,Mỡ bôi trơn chịu nhiệt Lithium (Xô 15kg),xô,true,5,90,1280000,"NLGI 2, -20 đến 130°C"
+10202001,1.02.02,Dây curoa công nghiệp bản B (Bó 10 sợi),bó,true,5,90,520000,Cao su EPDM
+10202002,1.02.02,Vòng bi công nghiệp SKF 6205-2RS (Hộp 10 cái),hộp,true,8,120,890000,Mỡ trong vòng bi cần theo dõi tuổi tồn
+10202003,1.02.02,Lọc dầu thủy lực hồi lưu (Hộp 6 cái),hộp,true,5,90,1140000,"10 micron, bọc nilon hút ẩm"
+10301001,1.03.01,Đá cắt sắt 355mm (Hộp 25 viên),hộp,true,8,90,420000,Đá cắt nhựa phenolic — HSD 3 năm
+10301002,1.03.01,Đá mài góc 100mm (Hộp 50 viên),hộp,true,10,90,310000,"100x6x16mm, bảo quản khô ráo"
+10301003,1.03.01,Băng keo cách điện PVC 3M (Lốc 10 cuộn),lốc,true,15,60,140000,"18mm x 20m, HSD 18 tháng"
+10401001,1.04.01,Pin Lithium-Ion 18V 5.0Ah cho máy khoan,viên,true,8,75,950000,Sạc bảo dưỡng định kỳ 6 tháng
+10401002,1.04.01,Máy khoan búa dùng pin 18V (Bộ vali),bộ,false,4,120,2850000,Kèm sạc nhanh & 2 mũi khoan
+10401003,1.04.01,Bộ cờ lê vòng miệng 8–24mm (14 chi tiết),bộ,false,6,120,640000,Thép Cr-V chống gỉ
+10401004,1.04.01,Mũi khoan thép gió HSS 3–13mm (Hộp 19 mũi),hộp,false,10,90,390000,Chuẩn DIN 338
+10501001,1.05.01,Găng tay bảo hộ phủ PU chống cắt (Bịch 50 đôi),bịch,true,10,90,450000,Cấp độ chống cắt 5
+10501002,1.05.01,Mũ bảo hộ công nghiệp có núm vặn (Thùng 20 cái),thùng,true,4,120,1600000,"Nhựa ABS, khuyến nghị thay sau 3 năm"
+10501003,1.05.01,Khẩu trang lọc bụi mịn N95 (Thùng 20 hộp),thùng,true,6,60,1800000,"20 cái/hộp, HSD 36 tháng"
+20101001,2.01.01,Sữa đặc có đường hộp thiếc 380g (Thùng 48 hộp),thùng,true,15,45,960000,Hộp thiếc 380g
+20101002,2.01.01,Sữa tươi tiệt trùng nguyên kem hộp 1L (Thùng 12 hộp),thùng,true,20,30,384000,"Hộp giấy Tetra Pak 1L, HSD 6 tháng"
+20102001,2.01.02,Bơ thực vật đóng hộp 800g (Thùng 12 hộp),thùng,true,10,30,660000,Hộp nhựa kín < 25°C
+20102002,2.01.02,Phô mai lát đóng gói 200g (Thùng 24 gói),thùng,true,10,25,1320000,"12 lát/gói, kiểm soát FEFO chặt"
+20102003,2.01.02,Bột kem béo pha chế túi 1kg (Thùng 25 túi),thùng,true,10,60,1625000,Non-dairy creamer 32% béo
+20201001,2.02.01,Bột ca cao nguyên chất đóng hộp 500g (Thùng 24 hộp),thùng,true,10,60,2640000,Hộp thiếc nắp kín
+20201002,2.02.01,Cà phê hòa tan nguyên chất gói 1kg (Thùng 10 gói),thùng,true,12,60,2150000,Túi nhôm ghép màng chống ẩm
+20201003,2.02.01,Bột trà xanh Matcha gói 500g (Thùng 10 gói),thùng,true,8,45,1950000,Túi zip bạc cản sáng
+20201004,2.02.01,Trà đen túi lọc hộp 100 gói (Thùng 24 hộp),thùng,true,10,60,1320000,Hộp giấy bọc màng co
+20301001,2.03.01,Bột mì đa dụng cao cấp túi 1kg (Thùng 20 túi),thùng,true,20,45,440000,Protein 11%
+20301002,2.03.01,Yến mạch cán dẹt hộp 500g (Thùng 20 hộp),thùng,true,12,60,980000,Hộp giấy cán màng chống ẩm
+20301003,2.03.01,Bột nở làm bánh Baking Powder hộp 450g (Thùng 12 hộp),thùng,true,8,45,480000,Không chứa nhôm
+20302001,2.03.02,Hạt điều rang mộc gói hút chân không 500g (Thùng 20 gói),thùng,true,8,45,2900000,"Size W240, túi PA hút chân không"
+20302002,2.03.02,Đậu đỏ đóng hộp 425g (Thùng 24 hộp),thùng,true,12,60,648000,Lon thiếc tiệt trùng
+20401001,2.04.01,Đường tinh luyện cao cấp gói 1kg (Thùng 20 gói),thùng,true,25,60,480000,RE trắng tinh khiết
+20401002,2.04.01,Dầu ăn thực vật tinh luyện chai 2L (Thùng 6 chai),thùng,true,15,60,590000,Chai PET 2L
+20401003,2.04.01,Mật ong hoa rừng đóng chai 500ml (Thùng 12 chai),thùng,true,8,90,1440000,Chai thủy tinh nắp thiếc
+20402001,2.04.02,Nước cốt dừa đóng lon 400ml (Thùng 24 lon),thùng,true,15,45,576000,"Lon nắp bật, 18% béo"
+20402002,2.04.02,Mứt dâu tây đóng hũ 450g (Thùng 12 hũ),thùng,true,10,45,720000,Hũ thủy tinh hút chân không
+20402003,2.04.02,Sốt cà chua đóng lon 800g (Thùng 12 lon),thùng,true,12,60,540000,Cà chua nghiền nguyên chất
+30101001,3.01.01,Xi măng PCB40 bao 50kg (Dự án đổ nền kho),bao,true,50,30,92000,HSD khuyến nghị 60 ngày tránh vón cục
+30101002,3.01.01,Keo dán gạch chịu lực bao 25kg,bao,true,25,45,165000,"HSD 12 tháng, kê cao khỏi mặt đất"
+30102001,3.01.02,Sơn Epoxy tự san phẳng sàn kho (Bộ 20kg),bộ,true,15,45,2450000,"Màu xanh ghi công nghiệp, 2 thành phần"
+30102002,3.01.02,Phụ gia chống thấm sàn Sika Latex (Can 25L),can,true,8,45,1650000,HSD 12 tháng
+30201001,3.02.01,Thép hình I150 làm cột khung kệ (Cây 6m),cây,false,20,90,1680000,Thép SS400 tiêu chuẩn JIS
+30201002,3.02.01,Thép hộp mạ kẽm 50x50x2.0mm (Cây 6m),cây,false,40,90,385000,ASTM A500 Grade A
+30201003,3.02.01,Tôn lạnh mạ màu 9 sóng dày 0.45mm (Tấm 6m),tấm,false,30,90,690000,Lợp mái mở rộng nhà kho K3
+30202001,3.02.02,Bulong neo móng M16x300 mạ kẽm (Hộp 50 bộ),hộp,false,10,120,950000,Cấp bền 8.8 kèm ecu & long đen
+30202002,3.02.02,Tấm ván phủ phim 18mm lót mặt kệ (Tấm 1.22x2.44m),tấm,false,30,90,460000,"Chống ẩm, chịu tải 500kg/tầng kệ"
+30301001,3.03.01,Đèn LED nhà xưởng Highbay 150W IP65,bộ,false,12,90,820000,Ánh sáng trắng 6500K
+30301002,3.03.01,Dây cáp điện đồng Cadivi 3x4mm² (Cuộn 100m),cuộn,false,6,120,3150000,Vỏ bọc PVC chống cháy
+30301003,3.03.01,Ống thép luồn dây điện EMT D25 (Bó 20 cây),bó,false,8,120,1180000,"3.05m/cây, mạ kẽm nhúng nóng"

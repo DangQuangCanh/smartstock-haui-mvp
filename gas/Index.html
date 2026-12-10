@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartStock — Quản trị Kho theo Lô (HAUI)</title>
+  <link rel="icon" type="image/png" href="https://www.haui.edu.vn/dnn/web/haui/assets/images/favicon.png">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <?!= include('Styles'); ?>
+</head>
+<body>
+  <!-- LOGIN OVERLAY (BUG-03: Real Authentication & Server-side RBAC) -->
+  <div class="login-overlay" id="login-overlay">
+    <div class="login-card">
+      <div class="login-logo-bar">
+        <div id="login-logo-slot"></div>
+        <span>SmartStock v2.4</span>
+      </div>
+      <h2 style="font-size:19px;font-weight:800;color:var(--navy);margin-bottom:4px;">Đăng nhập SmartStock</h2>
+      <p id="login-company-subtitle" style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">Hệ thống quản trị tồn kho theo Lô &amp; FIFO — Công ty HAUI</p>
+      <div class="inline-error" id="err-login"></div>
+      <div class="form-group">
+        <label>Tên đăng nhập *</label>
+        <input id="login-username" placeholder="Nhập tên đăng nhập (VD: canh.dq)" autocomplete="username" onkeydown="if(event.key==='Enter')submitLogin()">
+      </div>
+      <div class="form-group">
+        <label>Mật khẩu *</label>
+        <input id="login-password" type="password" placeholder="Nhập mật khẩu..." autocomplete="current-password" onkeydown="if(event.key==='Enter')submitLogin()">
+      </div>
+      <button class="btn btn-primary" id="btn-login-submit" style="width:100%;padding:10px;margin-top:6px;" onclick="submitLogin()">🔐 Đăng nhập hệ thống</button>
+      <div style="margin-top:14px;padding:10px 12px;border-radius:8px;background:#F8FAFC;border:1px solid var(--border);font-size:12px;color:var(--muted);line-height:1.45;">
+        🔒 Mật khẩu được băm bảo mật <strong>SHA-256 + Salt</strong> và xác thực phân quyền phía máy chủ. Liên hệ quản trị viên (<strong>ADMIN</strong>) để cấp tài khoản hoặc đặt lại mật khẩu.
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand" onclick="goHome()" role="button" tabindex="0" title="Về trang chủ Tổng quan" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHome();}">
+        <div class="brand-haui-logo"><svg class="haui-svg-logo" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 169.66 49.83"><defs><style>.hl-1{fill:#fff;}.hl-2,.hl-7{fill:#153c88;}.hl-2,.hl-3,.hl-4,.hl-6{fill-rule:evenodd;}.hl-3{fill:#ffcc4e;}.hl-4,.hl-5{fill:#de2737;}.hl-6{fill:#e3bb25;}</style></defs><path class="hl-1" d="M77.21,5.28H86.1v38.8H77.21V28.67H65V44.08H56.09V5.28H65V20.14H77.21Z"/><path class="hl-1" d="M109.89,16.37h8.34V44.08h-8.34v-2.6c-1.94,2.27-4.72,3.38-8.28,3.38a12.3,12.3,0,0,1-9.39-4.21,14.76,14.76,0,0,1-3.89-10.42,14.63,14.63,0,0,1,3.89-10.37,12.33,12.33,0,0,1,9.39-4.27c3.56,0,6.34,1.11,8.28,3.38ZM103.28,37a6.52,6.52,0,0,0,4.78-1.83,6.69,6.69,0,0,0,1.83-4.93,6.7,6.7,0,0,0-1.83-4.94,7.16,7.16,0,0,0-9.56,0,6.66,6.66,0,0,0-1.84,4.94,6.65,6.65,0,0,0,1.84,4.93A6.49,6.49,0,0,0,103.28,37Z"/><path class="hl-1" d="M121.56,5.28h8.89v25.5c0,3.6,2.06,5.43,6.12,5.43s6.11-1.83,6.11-5.43V5.28h8.9V31.56a12,12,0,0,1-4.23,9.7,17.94,17.94,0,0,1-21.56,0,12,12,0,0,1-4.23-9.7Z"/><path class="hl-1" d="M155.19,5.28h8.89v38.8h-8.89Z"/><path class="hl-2" d="M10.89,4.74H45.46a2.73,2.73,0,0,1,2.72,2.71V41.93a2.73,2.73,0,0,1-2.72,2.71H10.89a2.72,2.72,0,0,1-2.72-2.71V7.45a2.72,2.72,0,0,1,2.72-2.71"/><path class="hl-3" d="M11,5.31H45.34a2.26,2.26,0,0,1,2.27,2.25V41.81a2.27,2.27,0,0,1-2.27,2.26H11a2.27,2.27,0,0,1-2.26-2.26V7.56A2.26,2.26,0,0,1,11,5.31"/><path class="hl-4" d="M11.78,34.1H44.57v0l-.34,0c-13,1.36-24,3.64-32.45,7.32Z"/><path class="hl-5" d="M29.06,11.13a8.44,8.44,0,0,1,5.64,2.33l.58-.57a9.22,9.22,0,0,0-6.22-2.58Zm6.59,1.65-1,1.05A8.07,8.07,0,0,1,37,19.36h1.48A9.51,9.51,0,0,0,35.65,12.78Zm.92,6.77h2.3a10,10,0,0,1-2.8,6.92l-1.62-1.63A7.64,7.64,0,0,0,36.57,19.55ZM29.06,29.93a10.45,10.45,0,0,0,7.17-3L34,24.69a7.29,7.29,0,0,1-2.37,1.58,7.45,7.45,0,0,1-2.6.55Zm-.19-3.44v3.77a10.72,10.72,0,0,1-7.46-3l2.67-2.66A6.94,6.94,0,0,0,28.87,26.49ZM17.8,19.73A11,11,0,0,0,21,27.35h0l3.14-3.12a6.6,6.6,0,0,1-1.94-4.5Zm6.48-4.5a6.3,6.3,0,0,0-1.72,4.32H17.47a11.36,11.36,0,0,1,3.21-7.91Zm-3.76-4a11.8,11.8,0,0,1,8.35-3.45v5.9a5.9,5.9,0,0,0-4.17,1.72Z"/><polygon class="hl-6" points="25.07 11 25.4 10.05 25.7 11 26.72 11 25.91 11.58 26.23 12.56 25.4 11.95 24.58 12.55 24.9 11.59 24.11 11 25.07 11"/><path class="hl-2" d="M30,20.71a7,7,0,0,0,.71-.12,7.07,7.07,0,0,0-.26-.67l-.22.4-.23.39m-3.27-2.15c-.16.05-.32.09-.47.15-.62.23-1,.52-1,.83s.38.6,1,.83l.47.15a7.13,7.13,0,0,1,.39-1C27,19.2,26.83,18.87,26.72,18.56Zm1-.19c-.24,0-.48.07-.71.12.08.21.16.44.26.67.07-.13.14-.27.22-.4Zm1.82,0-.7,0-.7,0-.37.59c-.12.21-.23.42-.32.62q.15.32.33.63t.36.57c.23,0,.46,0,.7,0s.47,0,.7,0c.12-.18.25-.38.37-.59s.23-.41.33-.61q-.15-.3-.33-.6C29.82,18.73,29.7,18.52,29.57,18.33Zm1.13.16a7.2,7.2,0,0,0-.72-.12c.09.13.17.27.25.4l.21.39C30.54,18.93,30.63,18.7,30.7,18.49Zm.79.22c-.15-.06-.3-.1-.47-.15a8.3,8.3,0,0,1-.39,1,7.13,7.13,0,0,1,.39,1l.47-.15c.62-.23,1-.52,1-.83S32.11,18.94,31.49,18.71ZM27,18.17A7.88,7.88,0,0,1,28,18a8.09,8.09,0,0,1,.65-.82c-.12-.12-.23-.23-.35-.33-.51-.42-.95-.6-1.22-.44s-.34.63-.22,1.28C26.87,17.85,26.91,18,27,18.17Zm2.38,2.92h-.92c.15.2.31.39.46.56C29,21.48,29.17,21.29,29.33,21.09Zm1.47-.18c-.33.06-.68.12-1.05.15a9.63,9.63,0,0,1-.66.83c.13.12.25.24.37.34.51.42,1,.6,1.23.45s.33-.64.22-1.28C30.88,21.24,30.84,21.08,30.8,20.91Zm.31-2.66a4.77,4.77,0,0,1,.49.15c.75.28,1.22.68,1.22,1.14s-.47.86-1.22,1.14l-.48.15c0,.18.08.35.11.51.14.79,0,1.39-.38,1.62s-1,0-1.6-.48l-.38-.36a4,4,0,0,1-.38.35c-.61.51-1.19.71-1.59.48s-.52-.83-.38-1.62a3.22,3.22,0,0,1,.11-.5l-.49-.15c-.75-.28-1.22-.68-1.22-1.14s.47-.86,1.22-1.14c.15,0,.32-.11.49-.15,0-.17-.08-.33-.11-.49-.13-.79,0-1.39.38-1.62s1,0,1.6.48c.12.1.24.22.37.34a4,4,0,0,1,.38-.35c.61-.51,1.19-.71,1.59-.48s.52.83.38,1.62A3.22,3.22,0,0,1,31.11,18.25ZM29.75,18a7.88,7.88,0,0,1,1,.15,4.15,4.15,0,0,0,.11-.48c.11-.64.05-1.12-.22-1.28s-.72,0-1.22.45c-.12.1-.24.21-.37.34A9.81,9.81,0,0,1,29.75,18Zm-.88,0h.45c-.15-.2-.3-.38-.45-.55a6.3,6.3,0,0,0-.45.55ZM27,20.91a4.52,4.52,0,0,0-.11.47c-.11.65-.05,1.13.22,1.28s.72,0,1.22-.44q.18-.15.36-.33a9.57,9.57,0,0,1-.65-.83A10,10,0,0,1,27,20.91Zm.58-.58-.23-.41a7.07,7.07,0,0,0-.26.67c.23.05.46.09.71.12Z"/><path class="hl-4" d="M26.25,17.46a.42.42,0,1,1,.58.16.44.44,0,0,1-.58-.16m5.74.88a.4.4,0,1,1-.4.4A.4.4,0,0,1,32,18.34Zm-3.64,4.5a.4.4,0,1,1-.15-.54A.39.39,0,0,1,28.35,22.84Z"/><path class="hl-7" d="M12.42,31.53v.74h.33v-.74h.44v1.91h-.44v-.76h-.33v.76H12V31.53Z"/><path class="hl-7" d="M13.85,33.06l-.07.38h-.43l.41-1.91h.53l.35,1.91h-.42l-.06-.38Zm.27-.34,0-.36c0-.11,0-.31-.05-.43h0c0,.12,0,.33-.06.43l-.06.36Z"/><path class="hl-7" d="M14.84,33.44V31.53h.4l.27.68.19.51h0c0-.15,0-.52,0-.88v-.31H16v1.91h-.4l-.26-.64c-.06-.15-.14-.41-.18-.55h0c0,.17,0,.48,0,.86v.33Z"/><path class="hl-7" d="M17.55,32.44c0,.72-.26,1-.65,1s-.63-.51-.63-1,.2-1,.66-1S17.55,32.08,17.55,32.44Zm-.83,0c0,.45.09.6.2.6s.17-.23.17-.62,0-.58-.18-.58S16.72,32.06,16.72,32.48Z"/><path class="hl-7" d="M18.21,31.53v1.91h-.44V31.53Z"/><path class="hl-7" d="M19.42,31.53v1.22c0,.26.07.33.14.33s.15-.06.15-.33V31.53h.44v1.14c0,.49-.18.79-.58.79s-.59-.31-.59-.79V31.53Z"/><path class="hl-7" d="M20.46,33.44V31.53h.4l.27.68.19.51h0c0-.15,0-.52,0-.88v-.31h.39v1.91h-.41L21,32.8c-.06-.15-.15-.41-.19-.55h0c0,.17,0,.48,0,.86v.33Z"/><path class="hl-7" d="M22.43,31.53v1.91H22V31.53Z"/><path class="hl-7" d="M23,33.44l-.42-1.91h.48l.12.79c0,.2.06.42.08.63h0c0-.22,0-.43.07-.64l.11-.78h.48l-.43,1.91Z"/><path class="hl-7" d="M24.93,32.63h-.42v.43H25v.38h-.91V31.53H25v.38h-.44v.35h.42Z"/><path class="hl-7" d="M25.24,31.55a3.09,3.09,0,0,1,.45,0,.78.78,0,0,1,.54.14.48.48,0,0,1,.16.41.5.5,0,0,1-.29.47h0c.13.05.19.17.22.36a3.39,3.39,0,0,0,.13.53H26A2.25,2.25,0,0,1,25.9,33c0-.23-.08-.28-.18-.28h0v.73h-.44Zm.44.82h.06c.14,0,.21-.12.21-.26s-.06-.25-.19-.25h-.08Z"/><path class="hl-7" d="M26.61,33a.7.7,0,0,0,.33.08c.17,0,.24-.08.24-.17s-.08-.18-.25-.28a.6.6,0,0,1-.36-.53.58.58,0,0,1,.65-.59.59.59,0,0,1,.31.07l-.06.37a.51.51,0,0,0-.25-.06c-.15,0-.22.08-.22.16s0,.14.26.26a.62.62,0,0,1,.35.55.6.6,0,0,1-.67.6.88.88,0,0,1-.39-.08Z"/><path class="hl-7" d="M28.25,31.53v1.91h-.44V31.53Z"/><path class="hl-7" d="M28.77,31.93h-.33v-.4h1.11v.4h-.34v1.51h-.44Z"/><path class="hl-7" d="M30,33.44v-.7l-.42-1.21h.47l.11.44a4,4,0,0,1,.08.4h0a2.93,2.93,0,0,1,.07-.41l.09-.43h.45l-.42,1.19v.72Z"/><path class="hl-7" d="M32.64,32.44c0,.72-.26,1-.65,1s-.63-.51-.63-1,.2-1,.66-1S32.64,32.08,32.64,32.44Zm-.83,0c0,.45.09.6.2.6s.17-.23.17-.62,0-.58-.18-.58S31.81,32.06,31.81,32.48Z"/><path class="hl-7" d="M32.86,31.53h.88v.38H33.3v.41h.42v.36H33.3v.76h-.44Z"/><path class="hl-7" d="M34.93,31.53v1.91h-.44V31.53Z"/><path class="hl-7" d="M35.25,33.44V31.53h.4l.27.68.19.51h0c0-.15,0-.52,0-.88v-.31h.39v1.91h-.41l-.25-.64c-.06-.15-.15-.41-.19-.55h0c0,.17,0,.48,0,.86v.33Z"/><path class="hl-7" d="M36.78,31.55a2.22,2.22,0,0,1,.41,0,.8.8,0,0,1,.57.18,1,1,0,0,1,.24.77,1,1,0,0,1-.28.81.86.86,0,0,1-.61.18,2.34,2.34,0,0,1-.33,0Zm.44,1.54h.05c.16,0,.28-.18.28-.65s-.08-.58-.27-.58h-.06Z"/><path class="hl-7" d="M38.65,31.53v1.22c0,.26.07.33.15.33S39,33,39,32.75V31.53h.44v1.14c0,.49-.18.79-.59.79s-.59-.31-.59-.79V31.53Z"/><path class="hl-7" d="M39.66,33a.7.7,0,0,0,.33.08c.16,0,.24-.08.24-.17s-.08-.18-.25-.28a.6.6,0,0,1-.36-.53.57.57,0,0,1,.65-.59.62.62,0,0,1,.31.07l-.06.37a.54.54,0,0,0-.25-.06c-.15,0-.22.08-.22.16s0,.14.26.26a.62.62,0,0,1,.35.55.6.6,0,0,1-.67.6.88.88,0,0,1-.39-.08Z"/><path class="hl-7" d="M41.06,31.93h-.33v-.4h1.1v.4H41.5v1.51h-.44Z"/><path class="hl-7" d="M42,31.55a3.09,3.09,0,0,1,.45,0,.78.78,0,0,1,.54.14.48.48,0,0,1,.16.41.5.5,0,0,1-.29.47h0c.13.05.19.17.22.36a5.12,5.12,0,0,0,.13.53h-.46a2.25,2.25,0,0,1-.09-.45c0-.23-.08-.28-.18-.28h0v.73H42Zm.44.82h.06c.14,0,.21-.12.21-.26s0-.25-.19-.25h-.08Z"/><path class="hl-7" d="M43.63,33.44v-.7l-.42-1.21h.47l.11.44a4,4,0,0,1,.09.4h0c0-.14,0-.27.07-.41l.09-.43h.46l-.43,1.19v.72Z"/></svg></div>
+        <div class="brand-sub"><span id="sidebar-brand-title">SmartStock • Quản trị Kho</span><span>v2.4</span></div>
+      </div>
+
+      <div class="role-box" id="auth-user-card">
+        <div class="user-card-name" id="sidebar-user-name">Chưa đăng nhập</div>
+        <div class="user-card-meta">
+          <span class="role-pill" id="sidebar-user-role">--</span>
+          <div style="display:flex;gap:4px;">
+            <button class="btn-logout" onclick="openChangePasswordModal()" title="Đổi mật khẩu cá nhân">🔑 Đổi MK</button>
+            <button class="btn-logout" onclick="logoutUser()">Đăng xuất</button>
+          </div>
+        </div>
+      </div>
+
+      <ul class="nav-list">
+        <li><button class="nav-btn active" data-view="dashboard" onclick="switchView('dashboard')"><span>📊 Tổng quan &amp; KPI</span></button></li>
+        <li><button class="nav-btn" data-view="map" onclick="switchView('map')"><span>🗺️ Sơ đồ 3 Kho &amp; Kệ</span></button></li>
+        <li><button class="nav-btn" data-view="inventory" onclick="switchView('inventory')"><span>📦 Chi tiết tồn kho</span></button></li>
+        <li><button class="nav-btn" data-view="catalog" onclick="switchView('catalog')"><span>📚 Catalog SKU</span></button></li>
+        <li><button class="nav-btn" data-view="qr" onclick="switchView('qr')"><span>📷 Quét &amp; In Tem QR</span></button></li>
+        <li><button class="nav-btn" data-view="audit" onclick="switchView('audit')"><span>📋 Kiểm kê &amp; Cảnh báo</span><span class="nav-badge" id="nav-alert-count">0</span></button></li>
+        <li id="nav-item-admin" style="display:none;"><button class="nav-btn" data-view="admin" onclick="switchView('admin')"><span>⚙️ Quản trị Hệ thống</span></button></li>
+      </ul>
+
+      <div class="sidebar-footer">
+        <div class="env-badge demo" id="env-mode-badge">● DEMO (Trình duyệt)</div>
+        <div id="sidebar-stats-summary" style="margin-bottom:8px;">3 Kho • 90 Locator • 52 SKU</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-sm" id="btn-cutover" style="flex:1;background:rgba(16,185,129,0.2);color:#6EE7B7;border-color:rgba(16,185,129,0.4);" onclick="switchToLiveDirect()">🚀 Về LIVE</button>
+          <button class="btn btn-sm" id="btn-switch-demo" style="display:none;flex:1;background:rgba(245,158,11,0.2);color:#FCD34D;border-color:rgba(245,158,11,0.4);" onclick="switchToDemoSandbox()">🧪 Tập thử DEMO</button>
+          <button class="btn btn-sm" id="btn-reset-demo" style="background:rgba(255,255,255,0.08);color:#fff;border-color:rgba(255,255,255,0.18);" onclick="resetHauiDemo()" title="Khởi tạo lại dữ liệu mẫu DEMO">↻</button>
+        </div>
+        <button class="btn btn-sm" id="btn-reset-live-seed" style="display:none;width:100%;margin-top:6px;background:rgba(222,39,55,0.2);color:#FCA5A5;border-color:rgba(222,39,55,0.45);font-size:11px;" onclick="openResetLiveModal()">🧹 Dọn rác &amp; Đồng bộ LIVE (8 số)</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main">
+      <div class="mobile-header">
+        <button type="button" class="mobile-logo-btn" onclick="goHome()" title="Về trang chủ Tổng quan" aria-label="Về trang chủ Tổng quan"><svg class="haui-svg-logo" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 169.66 49.83"><defs><style>.hl-1{fill:#fff;}.hl-2,.hl-7{fill:#153c88;}.hl-2,.hl-3,.hl-4,.hl-6{fill-rule:evenodd;}.hl-3{fill:#ffcc4e;}.hl-4,.hl-5{fill:#de2737;}.hl-6{fill:#e3bb25;}</style></defs><path class="hl-1" d="M77.21,5.28H86.1v38.8H77.21V28.67H65V44.08H56.09V5.28H65V20.14H77.21Z"/><path class="hl-1" d="M109.89,16.37h8.34V44.08h-8.34v-2.6c-1.94,2.27-4.72,3.38-8.28,3.38a12.3,12.3,0,0,1-9.39-4.21,14.76,14.76,0,0,1-3.89-10.42,14.63,14.63,0,0,1,3.89-10.37,12.33,12.33,0,0,1,9.39-4.27c3.56,0,6.34,1.11,8.28,3.38ZM103.28,37a6.52,6.52,0,0,0,4.78-1.83,6.69,6.69,0,0,0,1.83-4.93,6.7,6.7,0,0,0-1.83-4.94,7.16,7.16,0,0,0-9.56,0,6.66,6.66,0,0,0-1.84,4.94,6.65,6.65,0,0,0,1.84,4.93A6.49,6.49,0,0,0,103.28,37Z"/><path class="hl-1" d="M121.56,5.28h8.89v25.5c0,3.6,2.06,5.43,6.12,5.43s6.11-1.83,6.11-5.43V5.28h8.9V31.56a12,12,0,0,1-4.23,9.7,17.94,17.94,0,0,1-21.56,0,12,12,0,0,1-4.23-9.7Z"/><path class="hl-1" d="M155.19,5.28h8.89v38.8h-8.89Z"/><path class="hl-2" d="M10.89,4.74H45.46a2.73,2.73,0,0,1,2.72,2.71V41.93a2.73,2.73,0,0,1-2.72,2.71H10.89a2.72,2.72,0,0,1-2.72-2.71V7.45a2.72,2.72,0,0,1,2.72-2.71"/><path class="hl-3" d="M11,5.31H45.34a2.26,2.26,0,0,1,2.27,2.25V41.81a2.27,2.27,0,0,1-2.27,2.26H11a2.27,2.27,0,0,1-2.26-2.26V7.56A2.26,2.26,0,0,1,11,5.31"/><path class="hl-4" d="M11.78,34.1H44.57v0l-.34,0c-13,1.36-24,3.64-32.45,7.32Z"/><path class="hl-5" d="M29.06,11.13a8.44,8.44,0,0,1,5.64,2.33l.58-.57a9.22,9.22,0,0,0-6.22-2.58Zm6.59,1.65-1,1.05A8.07,8.07,0,0,1,37,19.36h1.48A9.51,9.51,0,0,0,35.65,12.78Zm.92,6.77h2.3a10,10,0,0,1-2.8,6.92l-1.62-1.63A7.64,7.64,0,0,0,36.57,19.55ZM29.06,29.93a10.45,10.45,0,0,0,7.17-3L34,24.69a7.29,7.29,0,0,1-2.37,1.58,7.45,7.45,0,0,1-2.6.55Zm-.19-3.44v3.77a10.72,10.72,0,0,1-7.46-3l2.67-2.66A6.94,6.94,0,0,0,28.87,26.49ZM17.8,19.73A11,11,0,0,0,21,27.35h0l3.14-3.12a6.6,6.6,0,0,1-1.94-4.5Zm6.48-4.5a6.3,6.3,0,0,0-1.72,4.32H17.47a11.36,11.36,0,0,1,3.21-7.91Zm-3.76-4a11.8,11.8,0,0,1,8.35-3.45v5.9a5.9,5.9,0,0,0-4.17,1.72Z"/><polygon class="hl-6" points="25.07 11 25.4 10.05 25.7 11 26.72 11 25.91 11.58 26.23 12.56 25.4 11.95 24.58 12.55 24.9 11.59 24.11 11 25.07 11"/><path class="hl-2" d="M30,20.71a7,7,0,0,0,.71-.12,7.07,7.07,0,0,0-.26-.67l-.22.4-.23.39m-3.27-2.15c-.16.05-.32.09-.47.15-.62.23-1,.52-1,.83s.38.6,1,.83l.47.15a7.13,7.13,0,0,1,.39-1C27,19.2,26.83,18.87,26.72,18.56Zm1-.19c-.24,0-.48.07-.71.12.08.21.16.44.26.67.07-.13.14-.27.22-.4Zm1.82,0-.7,0-.7,0-.37.59c-.12.21-.23.42-.32.62q.15.32.33.63t.36.57c.23,0,.46,0,.7,0s.47,0,.7,0c.12-.18.25-.38.37-.59s.23-.41.33-.61q-.15-.3-.33-.6C29.82,18.73,29.7,18.52,29.57,18.33Zm1.13.16a7.2,7.2,0,0,0-.72-.12c.09.13.17.27.25.4l.21.39C30.54,18.93,30.63,18.7,30.7,18.49Zm.79.22c-.15-.06-.3-.1-.47-.15a8.3,8.3,0,0,1-.39,1,7.13,7.13,0,0,1,.39,1l.47-.15c.62-.23,1-.52,1-.83S32.11,18.94,31.49,18.71ZM27,18.17A7.88,7.88,0,0,1,28,18a8.09,8.09,0,0,1,.65-.82c-.12-.12-.23-.23-.35-.33-.51-.42-.95-.6-1.22-.44s-.34.63-.22,1.28C26.87,17.85,26.91,18,27,18.17Zm2.38,2.92h-.92c.15.2.31.39.46.56C29,21.48,29.17,21.29,29.33,21.09Zm1.47-.18c-.33.06-.68.12-1.05.15a9.63,9.63,0,0,1-.66.83c.13.12.25.24.37.34.51.42,1,.6,1.23.45s.33-.64.22-1.28C30.88,21.24,30.84,21.08,30.8,20.91Zm.31-2.66a4.77,4.77,0,0,1,.49.15c.75.28,1.22.68,1.22,1.14s-.47.86-1.22,1.14l-.48.15c0,.18.08.35.11.51.14.79,0,1.39-.38,1.62s-1,0-1.6-.48l-.38-.36a4,4,0,0,1-.38.35c-.61.51-1.19.71-1.59.48s-.52-.83-.38-1.62a3.22,3.22,0,0,1,.11-.5l-.49-.15c-.75-.28-1.22-.68-1.22-1.14s.47-.86,1.22-1.14c.15,0,.32-.11.49-.15,0-.17-.08-.33-.11-.49-.13-.79,0-1.39.38-1.62s1,0,1.6.48c.12.1.24.22.37.34a4,4,0,0,1,.38-.35c.61-.51,1.19-.71,1.59-.48s.52.83.38,1.62A3.22,3.22,0,0,1,31.11,18.25ZM29.75,18a7.88,7.88,0,0,1,1,.15,4.15,4.15,0,0,0,.11-.48c.11-.64.05-1.12-.22-1.28s-.72,0-1.22.45c-.12.1-.24.21-.37.34A9.81,9.81,0,0,1,29.75,18Zm-.88,0h.45c-.15-.2-.3-.38-.45-.55a6.3,6.3,0,0,0-.45.55ZM27,20.91a4.52,4.52,0,0,0-.11.47c-.11.65-.05,1.13.22,1.28s.72,0,1.22-.44q.18-.15.36-.33a9.57,9.57,0,0,1-.65-.83A10,10,0,0,1,27,20.91Zm.58-.58-.23-.41a7.07,7.07,0,0,0-.26.67c.23.05.46.09.71.12Z"/><path class="hl-4" d="M26.25,17.46a.42.42,0,1,1,.58.16.44.44,0,0,1-.58-.16m5.74.88a.4.4,0,1,1-.4.4A.4.4,0,0,1,32,18.34Zm-3.64,4.5a.4.4,0,1,1-.15-.54A.39.39,0,0,1,28.35,22.84Z"/><path class="hl-7" d="M12.42,31.53v.74h.33v-.74h.44v1.91h-.44v-.76h-.33v.76H12V31.53Z"/><path class="hl-7" d="M13.85,33.06l-.07.38h-.43l.41-1.91h.53l.35,1.91h-.42l-.06-.38Zm.27-.34,0-.36c0-.11,0-.31-.05-.43h0c0,.12,0,.33-.06.43l-.06.36Z"/><path class="hl-7" d="M14.84,33.44V31.53h.4l.27.68.19.51h0c0-.15,0-.52,0-.88v-.31H16v1.91h-.4l-.26-.64c-.06-.15-.14-.41-.18-.55h0c0,.17,0,.48,0,.86v.33Z"/><path class="hl-7" d="M17.55,32.44c0,.72-.26,1-.65,1s-.63-.51-.63-1,.2-1,.66-1S17.55,32.08,17.55,32.44Zm-.83,0c0,.45.09.6.2.6s.17-.23.17-.62,0-.58-.18-.58S16.72,32.06,16.72,32.48Z"/><path class="hl-7" d="M18.21,31.53v1.91h-.44V31.53Z"/><path class="hl-7" d="M19.42,31.53v1.22c0,.26.07.33.14.33s.15-.06.15-.33V31.53h.44v1.14c0,.49-.18.79-.58.79s-.59-.31-.59-.79V31.53Z"/><path class="hl-7" d="M20.46,33.44V31.53h.4l.27.68.19.51h0c0-.15,0-.52,0-.88v-.31h.39v1.91h-.41L21,32.8c-.06-.15-.15-.41-.19-.55h0c0,.17,0,.48,0,.86v.33Z"/><path class="hl-7" d="M22.43,31.53v1.91H22V31.53Z"/><path class="hl-7" d="M23,33.44l-.42-1.91h.48l.12.79c0,.2.06.42.08.63h0c0-.22,0-.43.07-.64l.11-.78h.48l-.43,1.91Z"/><path class="hl-7" d="M24.93,32.63h-.42v.43H25v.38h-.91V31.53H25v.38h-.44v.35h.42Z"/><path class="hl-7" d="M25.24,31.55a3.09,3.09,0,0,1,.45,0,.78.78,0,0,1,.54.14.48.48,0,0,1,.16.41.5.5,0,0,1-.29.47h0c.13.05.19.17.22.36a3.39,3.39,0,0,0,.13.53H26A2.25,2.25,0,0,1,25.9,33c0-.23-.08-.28-.18-.28h0v.73h-.44Zm.44.82h.06c.14,0,.21-.12.21-.26s-.06-.25-.19-.25h-.08Z"/><path class="hl-7" d="M26.61,33a.7.7,0,0,0,.33.08c.17,0,.24-.08.24-.17s-.08-.18-.25-.28a.6.6,0,0,1-.36-.53.58.58,0,0,1,.65-.59.59.59,0,0,1,.31.07l-.06.37a.51.51,0,0,0-.25-.06c-.15,0-.22.08-.22.16s0,.14.26.26a.62.62,0,0,1,.35.55.6.6,0,0,1-.67.6.88.88,0,0,1-.39-.08Z"/><path class="hl-7" d="M28.25,31.53v1.91h-.44V31.53Z"/><path class="hl-7" d="M28.77,31.93h-.33v-.4h1.11v.4h-.34v1.51h-.44Z"/><path class="hl-7" d="M30,33.44v-.7l-.42-1.21h.47l.11.44a4,4,0,0,1,.08.4h0a2.93,2.93,0,0,1,.07-.41l.09-.43h.45l-.42,1.19v.72Z"/><path class="hl-7" d="M32.64,32.44c0,.72-.26,1-.65,1s-.63-.51-.63-1,.2-1,.66-1S32.64,32.08,32.64,32.44Zm-.83,0c0,.45.09.6.2.6s.17-.23.17-.62,0-.58-.18-.58S31.81,32.06,31.81,32.48Z"/><path class="hl-7" d="M32.86,31.53h.88v.38H33.3v.41h.42v.36H33.3v.76h-.44Z"/><path class="hl-7" d="M34.93,31.53v1.91h-.44V31.53Z"/><path class="hl-7" d="M35.25,33.44V31.53h.4l.27.68.19.51h0c0-.15,0-.52,0-.88v-.31h.39v1.91h-.41l-.25-.64c-.06-.15-.15-.41-.19-.55h0c0,.17,0,.48,0,.86v.33Z"/><path class="hl-7" d="M36.78,31.55a2.22,2.22,0,0,1,.41,0,.8.8,0,0,1,.57.18,1,1,0,0,1,.24.77,1,1,0,0,1-.28.81.86.86,0,0,1-.61.18,2.34,2.34,0,0,1-.33,0Zm.44,1.54h.05c.16,0,.28-.18.28-.65s-.08-.58-.27-.58h-.06Z"/><path class="hl-7" d="M38.65,31.53v1.22c0,.26.07.33.15.33S39,33,39,32.75V31.53h.44v1.14c0,.49-.18.79-.59.79s-.59-.31-.59-.79V31.53Z"/><path class="hl-7" d="M39.66,33a.7.7,0,0,0,.33.08c.16,0,.24-.08.24-.17s-.08-.18-.25-.28a.6.6,0,0,1-.36-.53.57.57,0,0,1,.65-.59.62.62,0,0,1,.31.07l-.06.37a.54.54,0,0,0-.25-.06c-.15,0-.22.08-.22.16s0,.14.26.26a.62.62,0,0,1,.35.55.6.6,0,0,1-.67.6.88.88,0,0,1-.39-.08Z"/><path class="hl-7" d="M41.06,31.93h-.33v-.4h1.1v.4H41.5v1.51h-.44Z"/><path class="hl-7" d="M42,31.55a3.09,3.09,0,0,1,.45,0,.78.78,0,0,1,.54.14.48.48,0,0,1,.16.41.5.5,0,0,1-.29.47h0c.13.05.19.17.22.36a5.12,5.12,0,0,0,.13.53h-.46a2.25,2.25,0,0,1-.09-.45c0-.23-.08-.28-.18-.28h0v.73H42Zm.44.82h.06c.14,0,.21-.12.21-.26s0-.25-.19-.25h-.08Z"/><path class="hl-7" d="M43.63,33.44v-.7l-.42-1.21h.47l.11.44a4,4,0,0,1,.09.4h0c0-.14,0-.27.07-.41l.09-.43h.46l-.43,1.19v.72Z"/></svg></button>
+        <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+          <span id="mobile-user-badge">SmartStock HAUI</span>
+          <button class="btn-logout" onclick="logoutUser()">Thoát</button>
+        </div>
+      </div>
+      <div class="mobile-env-bar">
+        <span class="env-badge demo" id="mobile-env-badge">● DEMO (Trình duyệt)</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button class="btn btn-sm" id="mobile-btn-cutover" style="background:rgba(16,185,129,0.22);color:#6EE7B7;border-color:rgba(16,185,129,0.45);min-height:28px;padding:3px 9px;font-size:11px;" onclick="switchToLiveDirect()">🚀 Về LIVE</button>
+          <button class="btn btn-sm" id="mobile-btn-switch-demo" style="display:none;background:rgba(245,158,11,0.22);color:#FCD34D;border-color:rgba(245,158,11,0.45);min-height:28px;padding:3px 9px;font-size:11px;" onclick="switchToDemoSandbox()">🧪 Tập thử DEMO</button>
+          <button class="btn btn-sm" id="mobile-btn-reset-demo" style="background:rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.22);min-height:28px;padding:3px 8px;font-size:11px;" onclick="resetHauiDemo()" title="Khởi tạo lại dữ liệu mẫu DEMO">↻</button>
+        </div>
+      </div>
+      <div class="env-banner-demo" id="demo-sandbox-banner">
+        <span>🧪 <strong>Chế độ DEMO (Sandbox):</strong> Mọi thao tác chỉ lưu tạm trên trình duyệt của bạn, <u>không ghi đè vào cơ sở dữ liệu thật (LIVE)</u>.</span>
+      </div>
+      <div class="env-banner-live" id="live-mode-banner">
+        <span>🚀 <strong>Môi trường LIVE (Dữ liệu thật):</strong> Mọi giao dịch nhập, xuất, chuyển kệ đang được ghi trực tiếp vào cơ sở dữ liệu vận hành.</span>
+      </div>
+      <div class="topbar">
+        <div>
+          <h2 id="page-title">Tổng quan Kho Công ty HAUI</h2>
+          <div class="topbar-sub" id="page-subtitle">Sổ cái bất biến • Động cơ FEFO/FIFO • Cảnh báo Rule-based</div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-primary" onclick="openStagingModal('XUAT')">🛒 Soạn hàng &amp; Lập phiếu</button>
+          <button class="btn btn-teal" onclick="openReceiveModal()">+ Nhập nhanh 1 Lô</button>
+          <button class="btn" onclick="openReportModal('LEDGER')">📊 Xuất Báo cáo</button>
+          <button class="btn" onclick="switchView('qr')">📷 Quét QR</button>
+        </div>
+      </div>
+
+      <!-- VIEW 1: EXECUTIVE SYSTEM DASHBOARD -->
+      <section id="view-dashboard" class="view-section active">
+        <!-- Row 1: 4 Compact KPI Cards (4 cols desktop / 2x2 mobile) with Mini Donut % Chart -->
+        <div class="kpi-grid">
+          <div class="card kpi-card" onclick="switchView('inventory')">
+            <div class="kpi-head">
+              <div class="kpi-label">📦 Lô đang tồn</div>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-info">
+                <div class="kpi-value" id="kpi-lots">0</div>
+                <div class="kpi-sub" id="kpi-loc-sub">0/90 vị trí</div>
+              </div>
+              <div class="kpi-ring" id="kpi-ring-loc" title="Tỷ lệ lấp đầy vị trí"></div>
+            </div>
+          </div>
+
+          <div class="card kpi-card" onclick="switchView('inventory')">
+            <div class="kpi-head">
+              <div class="kpi-label">✅ Tuân thủ FIFO</div>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-info">
+                <div class="kpi-value" style="color:var(--success);" id="kpi-fifo-pct">100%</div>
+                <div class="kpi-sub" id="kpi-fifo-sub">0 lệch FIFO</div>
+              </div>
+              <div class="kpi-ring" id="kpi-ring-fifo" title="Tỷ lệ xuất đúng FIFO/FEFO"></div>
+            </div>
+          </div>
+
+          <div class="card kpi-card" onclick="switchView('audit')">
+            <div class="kpi-head">
+              <div class="kpi-label">⚠️ Cảnh báo HSD</div>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-info">
+                <div class="kpi-value" style="color:var(--danger);" id="kpi-alerts">0</div>
+                <div class="kpi-sub" id="kpi-alerts-sub">0 QH • 0 NC • 0 lâu</div>
+              </div>
+              <div class="kpi-ring" id="kpi-ring-alerts" title="Tỷ lệ lô cảnh báo trên tổng lô tồn"></div>
+            </div>
+          </div>
+
+          <div class="card kpi-card" id="kpi-capital-card" onclick="switchView('catalog')">
+            <div class="kpi-head">
+              <div class="kpi-label">💰 Vốn kẹt tồn</div>
+            </div>
+            <div class="kpi-body">
+              <div class="kpi-info">
+                <div class="kpi-value kpi-money" style="color:var(--warning);" id="kpi-locked-cap">0 đ</div>
+                <div class="kpi-sub" id="kpi-total-val">Tổng: 0 đ</div>
+              </div>
+              <div class="kpi-ring" id="kpi-ring-cap" title="Tỷ lệ vốn kẹt trên tổng giá trị tồn"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: Main Visual Charts (Grouped Bar + Health Donut) -->
+        <div class="grid-2">
+          <div class="card chart-card">
+            <div class="card-title">
+              <span>📊 Sức chứa &amp; Trạng thái Vị trí theo 3 Kho</span>
+              <button class="btn btn-sm" onclick="switchView('map')">🗺️ Mở Sơ đồ</button>
+            </div>
+            <div class="chart-box"><canvas id="chart-wh-capacity"></canvas></div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="card-title">
+              <span>⏳ Tổng hợp tuổi tồn kho</span>
+              <button class="btn btn-sm" onclick="switchView('audit')">📋 Trung tâm Cảnh báo</button>
+            </div>
+            <div class="chart-box"><canvas id="chart-health-donut"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Row 3: Category Distribution (Horizontal Bar) + Ledger Activity Mix (Pie) -->
+        <div class="grid-2">
+          <div class="card chart-card">
+            <div class="card-title">
+              <span>🏷️ Phân bổ Lô tồn theo Nhóm Category (3 lớp)</span>
+              <button class="btn btn-sm" onclick="switchView('catalog')">📚 Xem Catalog</button>
+            </div>
+            <div class="chart-box"><canvas id="chart-category-bar"></canvas></div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="card-title">
+              <span>📈 Biến động Nhập – Xuất theo thời gian <small id="dash-trend-range" style="font-weight:500;color:var(--muted);font-size:11.5px;"></small></span>
+              <button class="btn btn-sm" onclick="switchView('inventory')">📦 Mở Chi tiết tồn</button>
+            </div>
+            <div class="chart-box"><canvas id="chart-ledger-pie"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Row 4: Bao cao Tong hop Nhap - Xuat - Ton & Kiem tra Phieu theo khoang thoi gian -->
+        <div class="card" id="dash-nxt-card">
+          <div class="card-title">
+            <span>📑 Báo cáo Tổng hợp Nhập – Xuất – Tồn &amp; Kiểm tra Phiếu theo kỳ</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <label style="font-size:11.5px;color:var(--muted);font-weight:600;">Từ</label>
+              <input type="date" id="dash-nxt-from" class="search-input" style="min-width:130px;padding:5px 7px;font-size:12px;" onchange="renderDashboardNxt()">
+              <label style="font-size:11.5px;color:var(--muted);font-weight:600;">Đến</label>
+              <input type="date" id="dash-nxt-to" class="search-input" style="min-width:130px;padding:5px 7px;font-size:12px;" onchange="renderDashboardNxt()">
+              <button class="btn btn-sm btn-primary" onclick="openNxtReportFromDashboard()">🖨️ In NXT (A4)</button>
+              <button class="btn btn-sm btn-teal" onclick="openReportModal('LOTS')">📊 Excel Tồn kho</button>
+            </div>
+          </div>
+          <div class="pills" style="margin-bottom:10px;" id="dash-nxt-presets">
+            <button class="pill" onclick="setNxtPreset(0, this)">Hôm nay</button>
+            <button class="pill" onclick="setNxtPreset(7, this)">7 ngày</button>
+            <button class="pill active" onclick="setNxtPreset(30, this)">30 ngày</button>
+            <button class="pill" onclick="setNxtPreset(365, this)">Toàn kỳ</button>
+          </div>
+          <div id="dash-nxt-body"></div>
+        </div>
+
+        <!-- Row 5: 3 Warehouses Visual Summary Cards -->
+        <div class="grid-3" id="warehouse-summary-cards"></div>
+      </section>
+
+      <!-- VIEW 2: VISUAL WAREHOUSE FLOOR PLAN & MULTI-FIELD SEARCH -->
+      <section id="view-map" class="view-section">
+        <!-- Visual Overview of 3 Warehouses (Campus Map) -->
+        <div class="card" style="padding-bottom:14px;">
+          <div class="card-title" style="margin-bottom:10px;">
+            <span>🏭 Sơ đồ Mặt bằng Tổng thể Kho Công ty HAUI</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-sm" id="btn-wh-config" style="display:none;" onclick="openWhConfigModal()">⚙️ Cấu hình Kho &amp; Vị trí</button>
+              <button class="btn btn-teal btn-sm" id="btn-map-import" onclick="openExcelImportModal('LOCATORS')">📥 Nhập Excel</button>
+              <button class="btn btn-primary btn-sm" onclick="printWarehouseLocatorLabels()">🖨️ In tem Khung kệ (A4)</button>
+            </div>
+          </div>
+          <div class="campus-map" id="map-campus-overview"></div>
+        </div>
+
+        <!-- Quick Multi-Field Search Bar (Fill any 1 field to search immediately) -->
+        <div class="card">
+          <div class="card-title" style="margin-bottom:8px;">
+            <span>🔍 Tìm kiếm nhanh trên Sơ đồ (Chỉ cần điền 1 trong các trường bên dưới)</span>
+            <button class="btn btn-sm" onclick="clearMapSearch()">✕ Xóa bộ lọc</button>
+          </div>
+          <div class="map-search-grid">
+            <input type="text" id="map-q-sku" class="search-input" placeholder="Mã hàng 8 số / Tên hàng..." oninput="renderWarehouseMap()">
+            <input type="text" id="map-q-lot" class="search-input" placeholder="Mã Lot (VD: LOT-1010...)" oninput="renderWarehouseMap()">
+            <input type="text" id="map-q-loc" class="search-input" placeholder="Vị trí / Kệ (VD: K01, B02)" oninput="renderWarehouseMap()">
+            <select id="map-q-cat" class="search-input" onchange="renderWarehouseMap()">
+              <option value="ALL">Tất cả Mã loại hàng (Category)</option>
+            </select>
+            <select id="map-q-status" class="search-input" onchange="renderWarehouseMap()">
+              <option value="ALL">Mọi trạng thái vị trí</option>
+              <option value="OCCUPIED">Đang chứa hàng</option>
+              <option value="EMPTY">Vị trí trống</option>
+              <option value="ALERT">Cảnh báo HSD / Tồn lâu</option>
+              <option value="LOCKED">Khóa thi công</option>
+            </select>
+            <select id="map-tier-select" class="search-input" onchange="renderWarehouseMap()">
+              <option value="ALL">Tất cả các tầng</option>
+              <option value="T1">Chỉ Tầng 1</option>
+              <option value="T2">Chỉ Tầng 2</option>
+            </select>
+          </div>
+          <select id="map-wh-select" style="display:none;" onchange="renderWarehouseMap()">
+            <option value="K1">K1</option>
+            <option value="K2">K2</option>
+            <option value="K3">K3</option>
+          </select>
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 12px;font-size:12px;color:var(--muted);">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <span><span class="badge badge-success">● An toàn</span></span>
+              <span><span class="badge badge-warning">● Cảnh báo</span></span>
+              <span><span class="badge badge-danger">● Nguy cấp</span></span>
+              <span><span class="badge badge-neutral">○ Trống</span></span>
+              <span><span class="badge" style="background:#E2E8F0;color:#334155;">🔒 Khóa</span></span>
+              <span><span class="badge badge-info">★ Khớp tìm kiếm</span></span>
+            </div>
+            <div id="map-search-summary" style="font-weight:700;color:var(--navy);"></div>
+          </div>
+          <div id="warehouse-map-container"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: CHI TIET TON KHO, CHUNG TU & SO CAI -->
+      <section id="view-inventory" class="view-section">
+        <div class="pills" style="margin-bottom:12px;" id="inv-subtab-pills">
+          <button class="pill active" onclick="switchInvTab('lots', this)">📦 Chi tiết tồn kho</button>
+          <button class="pill" onclick="switchInvTab('vouchers', this)">🧾 Chứng từ Xuất / Nhập (PN/PX)</button>
+          <button class="pill" onclick="switchInvTab('ledger', this)">📜 Sổ cái giao dịch</button>
+        </div>
+
+        <div class="card" id="inv-panel-lots">
+          <div class="toolbar">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;flex:1;">
+              <input type="text" id="inv-search" class="search-input" style="min-width:210px;" placeholder="Tìm mã Lot, SKU, tên hàng, Locator..." oninput="renderLotsTable()">
+              <select id="inv-wh-filter" class="search-input" onchange="renderLotsTable()">
+                <option value="ALL">Tất cả 3 kho</option>
+                <option value="K1">Kho 1 — Vật tư &amp; CCDC</option>
+                <option value="K2">Kho 2 — Thực phẩm hộp/gói</option>
+                <option value="K3">Kho 3 — Vật tư Xây dựng</option>
+              </select>
+              <select id="inv-sort" class="search-input" onchange="renderLotsTable()">
+                <option value="FIFO">Sắp xếp: Ưu tiên FIFO / Ngày nhập</option>
+                <option value="QTY_DESC">⬆️ Tồn kho cao nhất → nhỏ nhất</option>
+                <option value="QTY_ASC">⬇️ Tồn kho nhỏ nhất → cao nhất</option>
+                <option value="NAME_ASC">🔤 Tên hàng A → Z</option>
+                <option value="NAME_DESC">🔤 Tên hàng Z → A</option>
+                <option value="SKU_ASC">🔢 Mã hàng A → Z</option>
+                <option value="LOC_ASC">📍 Vị trí kệ A → Z</option>
+                <option value="HSD_ASC">⏳ Hạn sử dụng gần nhất</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button class="btn btn-sm btn-teal" onclick="openReportModal('LOTS')">📊 Excel Tồn kho</button>
+              <button class="btn btn-primary btn-sm" onclick="openStagingModal('XUAT')">🛒 Soạn hàng Xuất</button>
+            </div>
+          </div>
+          <div class="pills" id="inv-pills" style="margin-bottom:12px;">
+            <button class="pill active" onclick="setInvFilter('ALL', this)">Đang tồn</button>
+            <button class="pill" onclick="setInvFilter('EXPIRY', this)">Cận / Quá hạn</button>
+            <button class="pill" onclick="setInvFilter('AGING', this)">Tồn lâu</button>
+            <button class="pill" onclick="setInvFilter('FIFO', this)">Ưu tiên FIFO</button>
+            <button class="pill" onclick="setInvFilter('CLOSED', this)">Đã xuất hết / Hủy</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã Lot (Text)</th>
+                  <th>Kho &amp; Locator</th>
+                  <th>Mã hàng &amp; Tên hàng</th>
+                  <th>Tồn kho</th>
+                  <th>Ngày nhập (Tuổi tồn)</th>
+                  <th>Hạn sử dụng</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="lots-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SUBTAB: VOUCHERS (PN / PX) -->
+        <div class="card" id="inv-panel-vouchers" style="display:none;">
+          <div class="toolbar">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <input type="text" id="vch-search" class="search-input" placeholder="Tìm số chứng từ PN/PX, người nhận bàn giao..." oninput="renderVouchersTable()">
+              <select id="vch-type-filter" class="search-input" onchange="renderVouchersTable()">
+                <option value="ALL">Tất cả Phiếu (PN &amp; PX)</option>
+                <option value="XUAT">Phiếu Xuất kho (PX)</option>
+                <option value="NHAP">Phiếu Nhập kho (PN)</option>
+                <option value="CANCELLED">Phiếu Đã hủy (CANCELLED)</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-teal btn-sm" onclick="openStagingModal('NHAP')">📥 Soạn Phiếu Nhập (PN)</button>
+              <button class="btn btn-primary btn-sm" onclick="openStagingModal('XUAT')">📤 Soạn Phiếu Xuất (PX)</button>
+              <button class="btn btn-sm" onclick="openReportModal('VOUCHERS')">📊 Xuất Bảng kê Phiếu</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Số chứng từ</th>
+                  <th>Loại phiếu</th>
+                  <th>Ngày chứng từ</th>
+                  <th>Đơn vị / Bộ phận</th>
+                  <th>Người nhận bàn giao</th>
+                  <th>Tổng SL / Giá trị</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="vouchers-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" id="inv-panel-ledger" style="display:none;">
+          <div class="card-title">
+            <span>📜 Sổ cái giao dịch bất biến (<code>giao_dich</code> — Append-only)</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" onclick="openReportModal('LEDGER')">📊 Xuất Báo cáo chuẩn Công ty</button>
+              <button class="btn btn-sm" onclick="syncFromServer()">↻ Đồng bộ</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Thời gian / TX ID</th>
+                  <th>Số CT / Loại GD</th>
+                  <th>Mã Lot &amp; Hàng</th>
+                  <th>Biến động</th>
+                  <th>Từ → Đến</th>
+                  <th>FIFO &amp; Lý do</th>
+                  <th>Người thực hiện</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: CATEGORY 3 LOP & HAUI ITEM CATALOG -->
+      <section id="view-catalog" class="view-section">
+        <div class="pills" style="margin-bottom:12px;" id="cat-subtab-pills">
+          <button class="pill active" onclick="switchCatalogTab('items', this)">📚 Danh mục Mã hàng chi tiết (Item 8 số)</button>
+          <button class="pill" onclick="switchCatalogTab('categories', this)">🏷️ Danh mục Category (3 lớp — Mã loại hàng)</button>
+        </div>
+
+        <!-- SUBTAB A: ITEMS -->
+        <div class="card" id="cat-panel-items">
+          <div class="toolbar">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <input type="text" id="cat-search" class="search-input" style="min-width:230px;" placeholder="Tìm mã hàng 8 số, mã loại hàng, tên..." oninput="renderCatalogTable()">
+              <select id="cat-loai-filter" class="search-input" style="max-width:260px;" onchange="renderCatalogTable()">
+                <option value="ALL">Tất cả Mã loại hàng (Category)</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-teal btn-sm" id="btn-cat-import" onclick="openExcelImportModal('CATALOG')">📥 Nhập Excel hàng loạt</button>
+              <button class="btn btn-sm" onclick="openReportModal('CATALOG')">📊 Báo cáo Item (.xls / In)</button>
+              <button class="btn btn-primary btn-sm" id="btn-add-sku" onclick="openCatalogModal()">+ Thêm Item mới</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã hàng (8 số)</th>
+                  <th>Mã loại hàng</th>
+                  <th>Tên hàng &amp; Quy cách</th>
+                  <th>ĐVT &amp; HSD</th>
+                  <th>Tồn hiện tại / Tối thiểu</th>
+                  <th>Ngưỡng tồn lâu</th>
+                  <th class="col-cost">Giá vốn tham chiếu</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="catalog-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SUBTAB B: CATEGORIES (3-SEGMENT HOA SEN / ORACLE STANDARD) -->
+        <div class="card" id="cat-panel-categories" style="display:none;">
+          <div class="toolbar">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <input type="text" id="seg-search" class="search-input" style="min-width:230px;" placeholder="Tìm nhóm 1, nhóm 2, mã loại hàng..." oninput="renderCategoryTable()">
+              <select id="seg1-filter" class="search-input" onchange="renderCategoryTable()">
+                <option value="ALL">Tất cả Nhóm 1</option>
+                <option value="1">1 — Vật tư &amp; CCDC</option>
+                <option value="2">2 — Nguyên liệu Thực phẩm</option>
+                <option value="3">3 — Vật tư Xây dựng</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-sm" onclick="openReportModal('CATEGORIES')">📊 Báo cáo Category (.xls / In)</button>
+              <button class="btn btn-primary btn-sm" id="btn-add-cat" onclick="openCategoryModal()">+ Thêm Category 3 lớp</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã nhóm 1</th>
+                  <th>Tên nhóm 1</th>
+                  <th>Mã nhóm 2</th>
+                  <th>Tên nhóm 2</th>
+                  <th>Segment 3</th>
+                  <th>Mô tả (Description)</th>
+                  <th>Mã loại hàng (Concat)</th>
+                  <th>Đếm Item</th>
+                  <th>Ngày Update</th>
+                </tr>
+              </thead>
+              <tbody id="category-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: QR SCANNER & LABEL PRINTER -->
+      <section id="view-qr" class="view-section">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title"><span>📷 Quét mã QR cục bộ (Không cần máy PDA)</span></div>
+
+            <!-- Workflow Mode Switcher: Item-First Lookup (Default) vs 2-Step Locator -> Item/Lot -->
+            <div class="pills" style="margin-bottom:10px;" id="qr-workflow-tabs">
+              <button type="button" class="pill active" data-qrmode="finditem" onclick="setQrWorkflowMode('finditem')">📦 Tra cứu Item (Vị trí &amp; Tất cả Lô)</button>
+              <button type="button" class="pill" data-qrmode="twostep" onclick="setQrWorkflowMode('twostep')">📍 Đối chiếu 2 bước (Kệ → Item/Lot)</button>
+            </div>
+
+            <!-- Find-Item Guide (Default active) -->
+            <div id="qr-finditem-panel" style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12px;color:#1E3A8A;">
+              📦 <strong>Tra cứu theo Item (Mặc định):</strong> Quét mã tem <strong>Item</strong> (<code>ITEM:...</code>) để xem trọn bộ thông tin hàng hóa: <strong>đang nằm ở những vị trí kệ nào, có bao nhiêu Lô, tồn kho từng Lô &amp; thứ tự ưu tiên FEFO/FIFO</strong> để chọn thao tác ngay.
+            </div>
+
+            <!-- 2-Step Progress Bar (Shown in twostep mode) -->
+            <div id="qr-twostep-panel" style="display:none;background:#F8FAFC;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:10px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                <div style="font-size:12px;font-weight:800;color:var(--navy);" id="qr-step-guide">
+                  Bước 1/2: Quét mã QR Quầy/Kệ (<code>LOC:...</code>) để xác định vị trí
+                </div>
+                <button type="button" class="btn btn-sm" id="btn-clear-pinned-loc" style="display:none;padding:3px 8px;font-size:11px;" onclick="clearPinnedLocator()">↻ Đổi kệ khác</button>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:11.5px;">
+                <span class="badge badge-info" id="qr-step1-badge">1. Chưa chọn Quầy/Kệ</span>
+                <span style="color:var(--muted);">→</span>
+                <span class="badge badge-neutral" id="qr-step2-badge">2. Chờ quét tem Item / Lot</span>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-start-cam" onclick="startQrCamera()">📷 Mở khung Camera quét</button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-stop-cam" style="display:none;" onclick="stopQrCamera()">⏹ Đóng Camera</button>
+              <label class="btn btn-teal btn-sm" style="cursor:pointer;">
+                📸 Chụp ảnh QR (Tự đọc thành chữ)
+                <input type="file" id="qr-file-input" accept="image/*" capture="environment" style="display:none;" onchange="scanQrFromFile(this)">
+              </label>
+              <a class="btn btn-sm" href="./qr-test-sheet.html" target="_blank" onclick="return openQrTestSheet(event);" style="text-decoration:none;">📋 Bảng 24 Mã QR Test</a>
+            </div>
+
+            <div id="qr-cam-status" style="display:none;margin-bottom:10px;padding:9px 11px;border-radius:8px;font-size:12px;line-height:1.45;"></div>
+
+            <!-- Inline Compact Camera Viewfinder with 1-tap OK Capture Button (Works on direct HTTPS / localhost) -->
+            <div id="qr-inline-cam-box" style="display:none;margin:0 auto 10px;max-width:300px;background:#0F172A;border-radius:12px;padding:10px;text-align:center;">
+              <div style="position:relative;width:100%;aspect-ratio:1/1;border-radius:8px;overflow:hidden;background:#000;">
+                <video id="qr-inline-video" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;"></video>
+                <div style="position:absolute;inset:16%;border:2.5px solid #10B981;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,0.35);pointer-events:none;"></div>
+              </div>
+              <div style="display:flex;gap:8px;justify-content:center;margin-top:8px;">
+                <button type="button" class="btn btn-teal btn-sm" style="flex:1;font-weight:800;" onclick="captureInlineCameraFrame()">✓ OK — Quét khung hình</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="stopQrCamera()">✕</button>
+              </div>
+            </div>
+            <div id="qr-reader" style="display:none;"></div>
+
+            <!-- Decoded Text Verification Card (Shows clean readable text, NEVER distorted raw photo) -->
+            <div id="qr-decoded-text-box" style="display:none;margin-top:8px;margin-bottom:10px;"></div>
+
+            <div style="margin-top:10px;">
+              <div style="display:flex;gap:8px;">
+                <input type="text" class="search-input" style="flex:1;" id="qr-manual-input" placeholder="Nhập hoặc quét ITEM:10101001 / LOC:K1-A-K01-T1-01..." onkeydown="if(event.key==='Enter'){event.preventDefault();handleQrLookup(this.value);}">
+                <button type="button" class="btn btn-primary btn-sm" onclick="handleQrLookup(document.getElementById('qr-manual-input').value)">Tra cứu</button>
+              </div>
+              <div class="pills" style="margin-top:8px;" id="qr-demo-chips">
+                <button type="button" class="pill" onclick="handleQrLookup('ITEM:10101001')">📦 Item 10101001</button>
+                <button type="button" class="pill" onclick="handleQrLookup('ITEM:10101002')">📦 Item 10101002</button>
+                <button type="button" class="pill" onclick="handleQrLookup('ITEM:20101001')">📦 Item 20101001</button>
+                <button type="button" class="pill" onclick="handleQrLookup('LOC:K1-A-K01-T1-01')">📍 Kệ K1-K01</button>
+                <button type="button" class="pill" onclick="handleQrLookup('LOT:' + ((STATE.db && STATE.db.lo_hang[0]) ? STATE.db.lo_hang[0].ma_lo : ''))">🏷️ Lô #1</button>
+              </div>
+            </div>
+            <div id="qr-result-box"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>🏷️ Tự động sinh &amp; In Tem nhãn QR</span></div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Loại tem nhãn</label>
+                <select id="qr-gen-type" onchange="populateQrGenTargets()">
+                  <option value="ITEM" selected>⭐ Tem Mặt hàng / Item (ITEM:...) — Chính</option>
+                  <option value="LOC">📍 Tem Khung kệ / Locator (LOC:...)</option>
+                  <option value="LOT">🏷️ Tem Lô hàng (LOT:...)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Lọc theo kho</label>
+                <select id="qr-gen-wh" onchange="populateQrGenTargets()">
+                  <option value="K1">Kho 1 — Vật tư &amp; CCDC</option>
+                  <option value="K2">Kho 2 — Thực phẩm</option>
+                  <option value="K3">Kho 3 — Vật tư Xây dựng</option>
+                </select>
+              </div>
+              <div class="form-group full">
+                <label>Chọn đối tượng in tem</label>
+                <select id="qr-gen-target" onchange="renderSingleQrLabel()"></select>
+              </div>
+            </div>
+            <div class="qr-label-preview" id="qr-label-preview">
+              <div id="qr-canvas-box"></div>
+              <div style="font-family:monospace;font-weight:800;font-size:14px;" id="qr-label-code">--</div>
+              <div style="font-size:12px;color:var(--muted);text-align:center;" id="qr-label-desc">--</div>
+            </div>
+            <div style="display:flex;justify-content:center;gap:8px;margin-top:12px;">
+              <button class="btn btn-primary btn-sm" onclick="printSingleQrLabel('50x30')">🖨️ In tem nhiệt 50×30mm</button>
+              <button class="btn btn-sm" onclick="printSingleQrLabel('A4')">🖨️ In khổ A4</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 6: STOCKTAKE (KIEM_KE) & ALERTS -->
+      <section id="view-audit" class="view-section">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title"><span>📋 Kiểm kê thực tế (<code>KIEM_KE</code> → <code>DIEU_CHINH</code>)</span></div>
+            <p style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">
+              Nhập số đếm thực tế tại kệ để đối chiếu tồn hệ thống. Theo phân quyền SmartStock, chỉ <strong>MANAGER / ADMIN</strong> mới có quyền duyệt ghi giao dịch <code>DIEU_CHINH</code> vào sổ cái (kiểm tra cả ở máy chủ).
+            </p>
+            <div class="inline-error" id="err-audit"></div>
+            <div class="form-group">
+              <label>Chọn lô hàng kiểm kê</label>
+              <select id="audit-lot-select" onchange="onAuditLotChange()"></select>
+            </div>
+            <div class="form-grid">
+              <div class="form-group"><label>Tồn trên hệ thống</label><input id="audit-sys-qty" readonly style="background:#F8FAFC;"></div>
+              <div class="form-group"><label>Số đếm thực tế *</label><input id="audit-real-qty" type="number" min="0" oninput="onAuditQtyInput()"></div>
+            </div>
+            <div id="audit-diff-box" style="margin:6px 0 10px;font-size:13px;font-weight:700;"></div>
+            <div class="form-group">
+              <label>Nguyên nhân chênh lệch *</label>
+              <select id="audit-reason">
+                <option value="Hao hụt tự nhiên / Hư hỏng">Hao hụt tự nhiên / Hư hỏng</option>
+                <option value="Quên quét xuất kho trong ca">Quên quét xuất kho trong ca</option>
+                <option value="Đếm nhầm khi nhập kho">Đếm nhầm khi nhập kho</option>
+                <option value="Tiêu hủy hàng quá hạn sử dụng">Tiêu hủy hàng quá hạn sử dụng</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" id="btn-approve-adjust" onclick="submitStocktakeAdjust()">✓ Duyệt điều chỉnh vào Sổ cái</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>⚠️ Trung tâm Cảnh báo (Gộp theo Lô — Phân mức)</span>
+              <span id="audit-alert-counts" style="font-size:12px;font-weight:700;"></span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#F8FAFC;padding:8px 10px;border-radius:8px;border:1px solid var(--border);margin-bottom:10px;font-size:11.5px;">
+              <strong>Ngưỡng lọc:</strong>
+              <label>Khẩn HSD ≤ <input id="cfg-th-critical" type="number" min="1" max="90" value="7" style="width:48px;padding:2px 4px;border:1px solid var(--border);border-radius:5px;" onchange="onAlertThresholdChange()"> ngày</label>
+              <label>Theo dõi HSD ≤ <input id="cfg-th-warning" type="number" min="2" max="180" value="30" style="width:52px;padding:2px 4px;border:1px solid var(--border);border-radius:5px;" onchange="onAlertThresholdChange()"> ngày</label>
+              <label>Tồn lâu &gt; <input id="cfg-th-aging" type="number" min="7" max="365" value="60" style="width:52px;padding:2px 4px;border:1px solid var(--border);border-radius:5px;" onchange="onAlertThresholdChange()"> ngày</label>
+            </div>
+            <div class="pills" style="margin-bottom:10px;" id="audit-alert-pills">
+              <button class="pill active" onclick="setAlertFilter('ALL', this)">Tất cả</button>
+              <button class="pill" onclick="setAlertFilter('URGENT', this)">🔴 Khẩn</button>
+              <button class="pill" onclick="setAlertFilter('WATCH', this)">🟡 Theo dõi</button>
+              <button class="pill" onclick="setAlertFilter('EXPIRY', this)">Hạn sử dụng</button>
+              <button class="pill" onclick="setAlertFilter('AGING', this)">Tồn lâu</button>
+              <button class="pill" onclick="setAlertFilter('LOW', this)">Dưới tồn tối thiểu</button>
+              <button class="pill" onclick="setAlertFilter('FIFO', this)">Lệch FIFO</button>
+            </div>
+            <div id="audit-alerts-list" style="max-height:460px;overflow-y:auto;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 7: SYSTEM ADMINISTRATION (AUD-02, AUD-03, AUD-05, AUD-08 — ADMIN ONLY) -->
+      <section id="view-admin" class="view-section">
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-title">
+            <span>👥 Quản lý Tài khoản &amp; Phân quyền (RBAC)</span>
+            <button class="btn btn-primary btn-sm" onclick="openAddUserModal()">+ Thêm tài khoản mới</button>
+          </div>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">
+            Quản lý danh sách người dùng vận hành kho. Mật khẩu được băm <code>SHA-256 + Salt</code> trên máy chủ và không bao giờ truyền ngược về trình duyệt.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã</th>
+                  <th>Tên đăng nhập</th>
+                  <th>Họ và tên</th>
+                  <th>Vai trò</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="admin-users-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title"><span>🏢 Cấu hình Thương hiệu &amp; Thông tin Doanh nghiệp</span></div>
+            <p style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">
+              Tùy biến tên công ty, đơn vị vận hành, địa chỉ và logo để dùng cho các phiếu Nhập/Xuất A4 và 7 mẫu báo cáo mà không cần sửa mã nguồn.
+            </p>
+            <div class="inline-error" id="err-company-cfg"></div>
+            <div class="form-group">
+              <label>Tên công ty / Xưởng *</label>
+              <input id="cfg-company-name" placeholder="VD: Công ty TNHH Cơ khí Minh Phát">
+            </div>
+            <div class="form-group">
+              <label>Bộ phận / Dòng phụ đề</label>
+              <input id="cfg-company-dept" placeholder="VD: Bộ phận Kho vận &amp; Quản trị Chuỗi cung ứng">
+            </div>
+            <div class="form-group">
+              <label>Địa chỉ xưởng / kho</label>
+              <input id="cfg-company-addr" placeholder="VD: Khu công nghiệp Bắc Thăng Long, Hà Nội">
+            </div>
+            <div class="form-group">
+              <label>URL Logo công ty (để trống dùng logo HaUI mặc định)</label>
+              <input id="cfg-company-logo" placeholder="https://example.com/logo.png">
+            </div>
+            <button class="btn btn-primary" id="btn-save-company-cfg" onclick="submitCompanyConfig()">💾 Lưu cấu hình Công ty</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>🛡️ Sao lưu &amp; An toàn Dữ liệu (Backup)</span></div>
+            <p style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">
+              Tạo bản sao lưu tức thời toàn bộ dữ liệu LIVE (tạo bản copy Google Sheet vào thư mục Drive <code>SmartStock_Backups</code> khi chạy GAS, hoặc lưu snapshot vào <code>data/backups/</code> khi chạy Local).
+            </p>
+            <div class="inline-error" id="err-backup"></div>
+            <div style="margin-bottom:12px;padding:10px 12px;border-radius:8px;background:#F0FDF4;border:1px solid #BBF7D0;font-size:12.5px;color:#166534;">
+              ✅ Sổ cái <code>giao_dich</code> chạy chế độ <strong>Append-Only</strong> thực thụ (chỉ nối thêm dòng mới, không xóa bảng) và ghi đè an toàn không dùng <code>clearContents()</code>.
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:12px;cursor:pointer;">
+              <input type="checkbox" id="chk-daily-backup-trigger" checked style="width:auto;">
+              <span>Kích hoạt tự động sao lưu hàng đêm lúc 02:00 (khi chạy trên Google Apps Script)</span>
+            </label>
+            <button class="btn btn-teal" id="btn-backup-now" onclick="submitBackupNow()">💾 Sao lưu Dữ liệu ngay</button>
+            <div id="backup-result-box" style="margin-top:10px;font-size:12.5px;color:var(--navy);"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Nav -->
+    <nav class="mobile-nav">
+      <div class="mobile-nav-inner">
+        <button class="active" data-view="dashboard" onclick="switchView('dashboard')"><span class="ic">📊</span>Tổng quan</button>
+        <button data-view="map" onclick="switchView('map')"><span class="ic">🗺️</span>Sơ đồ kệ</button>
+        <button data-view="inventory" onclick="switchView('inventory')"><span class="ic">📦</span>Chi tiết tồn</button>
+        <button data-view="catalog" onclick="switchView('catalog')"><span class="ic">📚</span>Catalog</button>
+        <button data-view="qr" onclick="switchView('qr')"><span class="ic">📷</span>Quét QR</button>
+        <button data-view="audit" onclick="switchView('audit')"><span class="ic">📋</span>Kiểm kê</button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- MODAL: RECEIVE (NHAP KHO + AUTO LOT CODE) -->
+  <div class="modal-backdrop" id="modal-receive">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>+ Nhập kho &amp; Tự động mã hóa Lot</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-receive')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="inline-error" id="err-receive"></div>
+        <div class="form-grid">
+          <div class="form-group full" style="background:#EFF6FF;padding:8px 10px;border-radius:8px;border:1px solid #BFDBFE;">
+            <label style="color:var(--navy);">🔍 Tra cứu &amp; điền nhanh Mã hàng (Gõ mã 8 số, tên hàng hoặc mã loại hàng)</label>
+            <input id="rec-quick-search" placeholder="VD: 10101001, keo epoxy, sữa tươi, xi măng, 2.01..." oninput="onReceiveCatChange()">
+            <small id="rec-quick-hint" style="color:var(--primary);font-weight:600;margin-top:2px;"></small>
+          </div>
+          <div class="form-group">
+            <label>Lọc theo Mã loại hàng (Category)</label>
+            <select id="rec-cat-filter" onchange="onReceiveCatChange()">
+              <option value="ALL">Tất cả Category</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Chọn Kho cất hàng (Tách biệt với Item) *</label>
+            <select id="rec-kho" onchange="onReceiveKhoChange()">
+              <option value="K1">Kho 1 — Vật tư &amp; CCDC (Single-Lot)</option>
+              <option value="K2">Kho 2 — Thực phẩm hộp/gói (Single-Lot)</option>
+              <option value="K3">Kho 3 — Vật tư Xây dựng (Multi-Lot)</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label>Chọn Mã hàng chi tiết (Item 8 số) *</label>
+            <select id="rec-sku" onchange="onReceiveSkuChange()"></select>
+          </div>
+          <div class="form-group full">
+            <label>Chọn vị trí Locator trống bất kỳ *</label>
+            <select id="rec-slot"></select>
+          </div>
+          <div class="form-group">
+            <label>Ngày nhập kho *</label>
+            <input id="rec-date" type="date" onchange="updateReceiveLotPreview()">
+          </div>
+          <div class="form-group">
+            <label>Ngày sản xuất (NSX)</label>
+            <input id="rec-mfg" type="date">
+          </div>
+          <div class="form-group">
+            <label>Hạn sử dụng (HSD)</label>
+            <input id="rec-exp" type="date">
+          </div>
+          <div class="form-group">
+            <label>Số lượng nhập *</label>
+            <input id="rec-qty" type="number" min="1" value="10">
+          </div>
+          <div class="form-group">
+            <label>Phân loại chất lượng *</label>
+            <select id="rec-quality" onchange="updateReceiveLotPreview()">
+              <option value="Loại 1">Loại 1 (Đạt chuẩn)</option>
+              <option value="Loại 2">Loại 2 (Thứ phẩm)</option>
+              <option value="Chờ QC">Chờ QC (Kiểm định)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Xuất xứ (ND / NK)</label>
+            <select id="rec-origin">
+              <option value="ND">ND — Nội địa</option>
+              <option value="NK">NK — Nhập khẩu</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label>Mã Lot (Tự sinh theo Item + Ngày + Chất lượng — hoặc tự gõ để phân biệt)</label>
+            <input id="rec-lot-code" style="font-family:monospace;font-weight:700;color:var(--primary);" placeholder="Tự sinh hoặc nhập mã Lot riêng...">
+          </div>
+          <div class="form-group">
+            <label>Số lô Nhà cung cấp (nếu có)</label>
+            <input id="rec-ncc" placeholder="VD: NCC-2026-12">
+          </div>
+          <div class="form-group">
+            <label>Ghi chú / Thông số bổ sung</label>
+            <input id="rec-note" placeholder="Tình trạng hàng, chứng từ...">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-receive')">Hủy</button>
+        <button class="btn btn-primary" id="btn-submit-receive" onclick="submitReceive()">✓ Xác nhận Nhập &amp; Ghi sổ cái</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ISSUE (XUAT KHO + FEFO/FIFO GUARD) -->
+  <div class="modal-backdrop" id="modal-issue">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>↑ Xuất kho &amp; Động cơ kiểm soát FIFO/FEFO</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-issue')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="inline-error" id="err-issue"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+          <span style="font-size:12px;font-weight:700;color:var(--navy);">🔍 Chọn nhanh theo Vị trí / Item / Lot (Gõ ký tự để gợi ý)</span>
+          <button type="button" class="btn btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px;" onclick="resetLotPicker('iss')">↺ Xóa chọn</button>
+        </div>
+        <div class="ac-picker-grid" style="margin-bottom:8px;">
+          <div class="form-group">
+            <label>1. Vị trí (Locator)</label>
+            <div class="ac-wrap">
+              <input id="iss-loc-input" autocomplete="off" placeholder="Gõ K1, K01, B02..." onfocus="openLotPickerList('iss','loc',true)" oninput="onLotPickerInput('iss','loc')">
+              <div class="ac-list" id="iss-loc-list"></div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>2. Item (Mã 8 số / Tên)</label>
+            <div class="ac-wrap">
+              <input id="iss-item-input" autocomplete="off" placeholder="Gõ 10101, keo, sữa..." onfocus="openLotPickerList('iss','item',true)" oninput="onLotPickerInput('iss','item')">
+              <div class="ac-list" id="iss-item-list"></div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>3. Mã Lot *</label>
+            <div class="ac-wrap">
+              <input id="iss-lot-input" autocomplete="off" placeholder="Gõ mã Lot, Q1, Q2..." onfocus="openLotPickerList('iss','lot',true)" oninput="onLotPickerInput('iss','lot')">
+              <div class="ac-list" id="iss-lot-list"></div>
+            </div>
+          </div>
+        </div>
+        <input type="hidden" id="iss-lot">
+        <div id="iss-selected-summary" style="font-size:12px;color:var(--navy);margin-bottom:6px;"></div>
+        <div id="iss-fifo-banner"></div>
+        <div class="form-grid">
+          <div class="form-group"><label>Số lượng xuất (hỗ trợ xuất 1 phần) *</label><input id="iss-qty" type="number" min="1" value="1"></div>
+          <div class="form-group"><label>Đích xuất</label><input id="iss-dest" value="XUAT_SAN_XUAT"></div>
+        </div>
+        <div id="iss-override-box" style="display:none;margin-top:8px;padding:10px;border:1px solid #FCA5A5;border-radius:8px;background:#FEF2F2;">
+          <label style="font-size:12.5px;font-weight:700;color:#991B1B;display:block;margin-bottom:6px;">Bắt buộc chọn/nhập lý do xuất lệch FIFO:</label>
+          <select id="iss-reason-preset" onchange="if(this.value)document.getElementById('iss-reason').value=this.value;" style="width:100%;margin-bottom:6px;padding:7px;border-radius:6px;border:1px solid #FCA5A5;">
+            <option value="">-- Chọn nhanh lý do --</option>
+            <option value="Lô cũ bị kẹt phía trong khung kệ">Lô cũ bị kẹt phía trong khung kệ</option>
+            <option value="Khách hàng / Bộ phận yêu cầu lô sản xuất mới">Khách hàng / Bộ phận yêu cầu lô sản xuất mới</option>
+            <option value="Lô cũ đang chờ kiểm tra chất lượng (QC)">Lô cũ đang chờ kiểm tra chất lượng (QC)</option>
+          </select>
+          <input id="iss-reason" placeholder="Nhập lý do chi tiết..." style="width:100%;padding:7px;border-radius:6px;border:1px solid #FCA5A5;">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-issue')">Hủy</button>
+        <button class="btn btn-teal" id="btn-submit-issue" onclick="submitIssue()">✓ Xác nhận Xuất kho</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MOVE SLOT -->
+  <div class="modal-backdrop" id="modal-move">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>⇄ Chuyển vị trí khung kệ (<code>CHUYEN_VI_TRI</code>)</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-move')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="inline-error" id="err-move"></div>
+        <div class="form-group"><label>Mã Lot</label><input id="mv-lot" readonly></div>
+        <div class="form-group"><label>Vị trí hiện tại</label><input id="mv-from" readonly></div>
+        <div class="form-group">
+          <label>Chọn Kho đích (Linh hoạt chuyển cùng kho hoặc sang kho khác)</label>
+          <select id="mv-kho" onchange="populateMoveSlots()">
+            <option value="K1">Kho 1 — Vật tư &amp; CCDC</option>
+            <option value="K2">Kho 2 — Thực phẩm hộp/gói</option>
+            <option value="K3">Kho 3 — Vật tư Xây dựng</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Chọn vị trí Locator trống *</label><select id="mv-to"></select></div>
+        <div class="form-group"><label>Lý do chuyển (tối đa 250 ký tự) *</label><input id="mv-reason" maxlength="250" placeholder="VD: Dồn kệ lấy lối đi, chuyển sang khu chờ xuất..."></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-move')">Hủy</button>
+        <button class="btn btn-primary" id="btn-submit-move" onclick="submitMoveSlot()">✓ Lưu chuyển vị trí</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SLOT DETAIL -->
+  <div class="modal-backdrop" id="modal-slot-detail">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="slot-detail-title">Chi tiết khung kệ</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-slot-detail')">✕</button>
+      </div>
+      <div class="modal-body" id="slot-detail-body"></div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-slot-detail')">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CATALOG ADD / EDIT SKU -->
+  <div class="modal-backdrop" id="modal-catalog">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="cat-modal-title">+ Thêm / Cập nhật Item Catalog HAUI</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-catalog')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="inline-error" id="err-catalog"></div>
+        <div class="form-grid">
+          <div class="form-group full">
+            <label>Chọn Mã loại hàng (Category 3 lớp) *</label>
+            <select id="cat-loai-hang" onchange="onCatalogCategoryChange()"></select>
+          </div>
+          <div class="form-group"><label id="cat-sku-label">Mã hàng 8 số (Tự sinh theo Category) *</label><input id="cat-sku" placeholder="VD: 10101003"></div>
+          <div class="form-group">
+            <label>Kho gợi ý (Không khóa cứng)</label>
+            <select id="cat-kho">
+              <option value="K1">Kho 1 — Vật tư &amp; CCDC</option>
+              <option value="K2">Kho 2 — Thực phẩm hộp/gói</option>
+              <option value="K3">Kho 3 — Vật tư Xây dựng</option>
+            </select>
+          </div>
+          <div class="form-group full"><label>Tên hàng hóa *</label><input id="cat-name" placeholder="Tên đầy đủ kèm quy cách đóng gói..."></div>
+          <div class="form-group"><label>Đơn vị tính *</label><input id="cat-unit" value="hộp"></div>
+          <div class="form-group">
+            <label>Quản lý Hạn sử dụng (FEFO)</label>
+            <select id="cat-hsd"><option value="true">Có theo dõi HSD</option><option value="false">Không có HSD</option></select>
+          </div>
+          <div class="form-group"><label>Tồn tối thiểu</label><input id="cat-min" type="number" min="0" value="10"></div>
+          <div class="form-group"><label>Ngưỡng tồn lâu (ngày)</label><input id="cat-aging" type="number" min="1" value="60"></div>
+          <div class="form-group"><label>Giá vốn tham chiếu (VNĐ)</label><input id="cat-cost" type="number" min="0" value="500000"></div>
+          <div class="form-group"><label>Quy cách / Ghi chú kỹ thuật</label><input id="cat-spec" placeholder="Điều kiện bảo quản, tiêu chuẩn..."></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-catalog')">Hủy</button>
+        <button class="btn btn-primary" id="btn-submit-catalog" onclick="submitCatalogItem()">✓ Lưu vào Catalog</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD CATEGORY 3 LOP (HOA SEN / ORACLE STANDARD) -->
+  <div class="modal-backdrop" id="modal-category">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>🏷️ Thêm mới Danh mục Category (3 lớp)</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-category')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="inline-error" id="err-category"></div>
+        <div class="form-grid">
+          <div class="form-group"><label>Mã nhóm 1 (1 chữ số) *</label><input id="seg-1" maxlength="1" value="1" oninput="updateCatConcatPreview()"></div>
+          <div class="form-group"><label>Tên nhóm 1 *</label><input id="seg-1-name" placeholder="VD: Vật tư &amp; CCDC"></div>
+          <div class="form-group"><label>Mã nhóm 2 (2 chữ số) *</label><input id="seg-2" maxlength="2" value="06" oninput="updateCatConcatPreview()"></div>
+          <div class="form-group"><label>Tên nhóm 2 *</label><input id="seg-2-name" placeholder="VD: Thiết bị đo kiểm"></div>
+          <div class="form-group"><label>Segment 3 (2 chữ số) *</label><input id="seg-3" maxlength="2" value="01" oninput="updateCatConcatPreview()"></div>
+          <div class="form-group"><label>Mã loại hàng ghép (Tự động)</label><input id="seg-concat-preview" readonly style="font-family:monospace;font-weight:800;color:var(--primary);"></div>
+          <div class="form-group full"><label>Mô tả (Description) *</label><input id="seg-desc" placeholder="VD: Thước cặp, đồng hồ đo điện tử..."></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-category')">Hủy</button>
+        <button class="btn btn-primary" id="btn-submit-category" onclick="submitCategory()">✓ Tạo Category</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: STAGING / SOAN HANG GOM CHUNG TU (PN / PX LIEN TUC) -->
+  <div class="modal-backdrop" id="modal-staging">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h3 id="staging-modal-title">🛒 Soạn hàng &amp; Lập Chứng từ (Gom phiếu)</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-staging')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="inline-error" id="err-staging"></div>
+        <div class="pills" style="margin-bottom:12px;">
+          <button type="button" class="pill active" id="stg-tab-xuat" onclick="setStagingType('XUAT')">📤 Soạn Phiếu Xuất kho (PX)</button>
+          <button type="button" class="pill" id="stg-tab-nhap" onclick="setStagingType('NHAP')">📥 Soạn Phiếu Nhập kho (PN)</button>
+        </div>
+
+        <div class="form-grid" style="background:#F8FAFC;padding:10px 12px;border-radius:10px;border:1px solid var(--border);margin-bottom:12px;">
+          <div class="form-group">
+            <label>Số chứng từ dự kiến (Tự sinh liên tục)</label>
+            <input id="stg-voucher-no" readonly style="font-family:monospace;font-weight:800;color:var(--primary);">
+          </div>
+          <div class="form-group">
+            <label>Ngày chứng từ *</label>
+            <input id="stg-date" type="date" onchange="updateStagingVoucherPreview()">
+          </div>
+          <div class="form-group">
+            <label id="stg-dept-label">Đơn vị / Bộ phận nhận hàng *</label>
+            <input id="stg-dept" placeholder="VD: Xưởng Cơ khí / Nhà cung cấp...">
+          </div>
+          <div class="form-group">
+            <label id="stg-recipient-label">Người nhận bàn giao (Bắt buộc ký nhận) *</label>
+            <input id="stg-recipient" placeholder="Họ tên &amp; chức danh người nhận bàn giao...">
+          </div>
+          <div class="form-group full">
+            <label>Diễn giải / Ghi chú phiếu</label>
+            <input id="stg-note" placeholder="VD: Xuất gom vật tư theo lệnh sản xuất số...">
+          </div>
+        </div>
+
+        <!-- ADD LINE PANEL: XUAT -->
+        <div id="stg-add-xuat" style="padding:10px 12px;border:1px dashed #94A3B8;border-radius:10px;margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
+            <span style="font-size:12.5px;font-weight:700;color:var(--navy);">+ Chọn Lô hàng thêm vào danh sách soạn xuất (Gõ ký tự ở bất kỳ ô nào)</span>
+            <button type="button" class="btn btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px;" onclick="resetLotPicker('stg')">↺ Xóa chọn</button>
+          </div>
+          <div class="ac-picker-grid" style="margin-bottom:8px;">
+            <div class="form-group">
+              <label>1. Vị trí (Locator)</label>
+              <div class="ac-wrap">
+                <input id="stg-loc-input" autocomplete="off" placeholder="Gõ K1, K01, B02..." onfocus="openLotPickerList('stg','loc',true)" oninput="onLotPickerInput('stg','loc')">
+                <div class="ac-list" id="stg-loc-list"></div>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>2. Item (Mã 8 số / Tên)</label>
+              <div class="ac-wrap">
+                <input id="stg-item-input" autocomplete="off" placeholder="Gõ 10101, keo, sữa..." onfocus="openLotPickerList('stg','item',true)" oninput="onLotPickerInput('stg','item')">
+                <div class="ac-list" id="stg-item-list"></div>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>3. Mã Lot *</label>
+              <div class="ac-wrap">
+                <input id="stg-lot-input" autocomplete="off" placeholder="Gõ mã Lot, Q1, Q2..." onfocus="openLotPickerList('stg','lot',true)" oninput="onLotPickerInput('stg','lot')">
+                <div class="ac-list" id="stg-lot-list"></div>
+              </div>
+            </div>
+          </div>
+          <input type="hidden" id="stg-x-lot">
+          <div id="stg-selected-summary" style="font-size:12px;color:var(--navy);margin-bottom:6px;"></div>
+          <div class="form-grid">
+            <div class="form-group"><label>Số lượng xuất *</label><input id="stg-x-qty" type="number" min="1" value="1"></div>
+            <div class="form-group"><label>Trạng thái FIFO / FEFO</label><input id="stg-x-fifo" readonly></div>
+            <div class="form-group full" id="stg-x-reason-wrap" style="display:none;">
+              <label style="color:var(--danger);">Lý do xuất lệch FIFO/FEFO (Bắt buộc) *</label>
+              <input id="stg-x-reason" placeholder="VD: Lô cũ đang bị vướng pallet / khách yêu cầu lô mới...">
+            </div>
+          </div>
+          <button type="button" class="btn btn-teal btn-sm" onclick="addStagingLine()">+ Thêm dòng vào danh sách soạn</button>
+        </div>
+
+        <!-- ADD LINE PANEL: NHAP -->
+        <div id="stg-add-nhap" style="display:none;padding:10px 12px;border:1px dashed #94A3B8;border-radius:10px;margin-bottom:12px;">
+          <div style="font-size:12.5px;font-weight:700;color:var(--navy);margin-bottom:8px;">+ Chọn Hàng hóa &amp; Vị trí thêm vào danh sách soạn nhập</div>
+          <div class="form-grid">
+            <div class="form-group full" style="background:#EFF6FF;padding:7px 9px;border-radius:8px;border:1px solid #BFDBFE;">
+              <label style="color:var(--navy);">🔍 Tra cứu nhanh Mã hàng 8 số / Tên hàng / Category</label>
+              <input id="stg-n-quick-search" placeholder="Gõ mã 8 số, tên hàng hoặc mã loại hàng để điền nhanh..." oninput="populateStagingInSkus()">
+            </div>
+            <div class="form-group full">
+              <label>Mã hàng chi tiết (Item 8 số) *</label>
+              <select id="stg-n-sku" onchange="onStagingInSkuChange()"></select>
+            </div>
+            <div class="form-group">
+              <label>Kho cất hàng *</label>
+              <select id="stg-n-kho" onchange="populateStagingInSlots()">
+                <option value="K1">Kho 1 — Vật tư &amp; CCDC</option>
+                <option value="K2">Kho 2 — Thực phẩm hộp/gói</option>
+                <option value="K3">Kho 3 — Vật tư Xây dựng</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Vị trí Locator trống *</label><select id="stg-n-slot"></select></div>
+            <div class="form-group"><label>Số lượng nhập *</label><input id="stg-n-qty" type="number" min="1" value="10"></div>
+            <div class="form-group">
+              <label>Chất lượng &amp; Xuất xứ</label>
+              <div style="display:flex;gap:6px;">
+                <select id="stg-n-qual" style="flex:1;"><option value="Loại 1">Loại 1</option><option value="Loại 2">Loại 2</option><option value="Chờ QC">Chờ QC</option></select>
+                <select id="stg-n-orig" style="width:78px;"><option value="ND">ND</option><option value="NK">NK</option></select>
+              </div>
+            </div>
+            <div class="form-group"><label>Ngày SX (NSX)</label><input id="stg-n-nsx" type="date"></div>
+            <div class="form-group"><label>Hạn sử dụng (nếu có)</label><input id="stg-n-hsd" type="date"></div>
+            <div class="form-group full"><label>Mã Lot (Để trống = tự sinh)</label><input id="stg-n-lot" placeholder="Để trống hệ thống tự sinh theo mã hàng &amp; ngày"></div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="addStagingLine()">+ Thêm dòng vào danh sách soạn</button>
+        </div>
+
+        <!-- STAGING CART TABLE -->
+        <div style="font-size:12.5px;font-weight:700;color:var(--navy);margin-bottom:6px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+          <span>📋 Danh sách hàng đã soạn (<span id="stg-line-count">0</span> dòng)</span>
+          <span id="stg-totals-badge" style="color:var(--primary);">Tổng SL: 0 • Giá trị: 0 đ</span>
+        </div>
+        <div class="table-wrap" style="border:1px solid var(--border);border-radius:8px;">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Mã hàng &amp; Tên hàng</th>
+                <th>Mã Lot / Vị trí</th>
+                <th>SL</th>
+                <th>Thành tiền</th>
+                <th>Gỡ</th>
+              </tr>
+            </thead>
+            <tbody id="stg-cart-tbody">
+              <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:14px;">Chưa có dòng hàng nào được soạn.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-staging')">Đóng</button>
+        <button class="btn btn-primary" id="btn-submit-staging" onclick="submitStagingVoucher()">✓ Chốt &amp; Phát hành Phiếu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: VOUCHER PREVIEW & PRINT (PHIEU XUAT / PHIEU NHAP CO TRINH KY) -->
+  <div class="modal-backdrop" id="modal-voucher-view">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h3 id="vch-view-title">🧾 Mẫu Phiếu Xuất / Nhập Kho HAUI</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-voucher-view')">✕</button>
+      </div>
+      <div class="modal-body" id="vch-view-body"></div>
+      <div class="modal-footer">
+        <button class="btn btn-danger btn-sm" id="btn-vch-open-cancel" style="margin-right:auto;" onclick="openCancelVoucherFromView()">✕ Hủy phiếu trả kho</button>
+        <button class="btn btn-sm" onclick="exportCurrentVoucherExcel()">📊 Xuất Excel (.xls)</button>
+        <button class="btn btn-primary btn-sm" onclick="printCurrentVoucher()">🖨️ In Phiếu / Lưu PDF</button>
+        <button class="btn btn-sm" onclick="closeModal('modal-voucher-view')">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CANCEL VOUCHER (HUY PHIEU TRA LAI KHO — GIU LUU VET CANCELLED) -->
+  <div class="modal-backdrop" id="modal-cancel-voucher">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>✕ Hủy Chứng từ &amp; Hoàn trả tồn kho</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-cancel-voucher')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="inline-error" id="err-cancel-vch"></div>
+        <div style="padding:10px 12px;border-radius:8px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;font-size:12.5px;margin-bottom:12px;">
+          <strong>Lưu ý kiểm toán:</strong> Chứng từ <strong id="cancel-vch-no">--</strong> sẽ được chuyển sang trạng thái <strong>CANCELLED</strong> (vẫn giữ nguyên số chứng từ &amp; lưu vết), đồng thời toàn bộ số lượng hàng sẽ được hoàn trả lại kho và ghi bút toán đảo vào Sổ cái.
+        </div>
+        <div class="form-group">
+          <label>Lý do hủy phiếu (Bắt buộc) *</label>
+          <textarea id="cancel-vch-reason" rows="3" placeholder="VD: Xuất nhầm quy cách, khách hủy lệnh, nhập sai số lượng chứng từ..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-cancel-voucher')">Quay lại</button>
+        <button class="btn btn-danger" id="btn-confirm-cancel-vch" onclick="submitCancelVoucher()">✕ Xác nhận Hủy phiếu (CANCEL)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: COMPANY REPORT EXPORT (LOGO HAUI, THOI GIAN BAO CAO, EXCEL .XLS & IN PDF) -->
+  <div class="modal-backdrop" id="modal-report-export">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>📊 Xuất Báo cáo Chuẩn Mẫu Công ty HAUI</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-report-export')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-group full">
+            <label>Chọn loại báo cáo</label>
+            <select id="rpt-type">
+              <option value="NXT">Báo cáo Tổng hợp Nhập – Xuất – Tồn (Chuẩn in khổ A4)</option>
+              <option value="FIFO">Báo cáo Kiểm soát Tuân thủ Xuất kho FIFO / FEFO (Khổ A4)</option>
+              <option value="VOUCHERS">Bảng kê Chứng từ Phiếu Nhập / Phiếu Xuất — PN / PX (Khổ A4)</option>
+              <option value="LEDGER">Báo cáo Chi tiết Sổ cái Nhập – Xuất – Chuyển kho (Khổ A4)</option>
+              <option value="LOTS">Báo cáo Tồn kho Chi tiết theo Lô &amp; Chứng từ (Excel AutoFilter)</option>
+              <option value="CATALOG">Danh mục Mã hàng chi tiết (Item Catalog 8 số)</option>
+              <option value="CATEGORIES">Danh mục Category 3 lớp (Mã loại hàng)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Thời gian báo cáo — Từ ngày *</label>
+            <input id="rpt-from" type="date">
+          </div>
+          <div class="form-group">
+            <label>Đến ngày *</label>
+            <input id="rpt-to" type="date">
+          </div>
+          <div class="form-group full">
+            <label>Phạm vi Kho</label>
+            <select id="rpt-kho">
+              <option value="ALL">Toàn bộ hệ thống (Kho 1, Kho 2, Kho 3)</option>
+              <option value="K1">Kho 1 — Vật tư &amp; CCDC</option>
+              <option value="K2">Kho 2 — Thực phẩm hộp/gói</option>
+              <option value="K3">Kho 3 — Vật tư Xây dựng</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:8px;padding:10px 12px;border-radius:8px;background:#EFF6FF;border:1px solid #BFDBFE;font-size:12px;color:#1E3A8A;">
+          <strong>Quy chuẩn biểu mẫu Công ty HAUI:</strong><br>
+          • <strong>Báo cáo Nhập / Xuất / NXT:</strong> Trình bày chuẩn <strong>khổ giấy A4</strong> có Logo HaUI, thời gian báo cáo, thời gian xuất &amp; khung trình ký để in ngay.<br>
+          • <strong>Báo cáo Tồn kho:</strong> File <strong>Excel (`.xls`)</strong> đầy đủ thông tin (Chứng từ, Lot, Category, NSX, HSD, Tuổi tồn, Giá trị) bật sẵn bộ lọc <strong>AutoFilter</strong> để kiểm tra &amp; lọc nhanh.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-report-export')">Đóng</button>
+        <button class="btn btn-primary" onclick="runCompanyReport('PRINT')">🖨️ In khổ A4 / Lưu PDF</button>
+        <button class="btn btn-teal" onclick="runCompanyReport('EXCEL')">📊 Tải Excel (.xls) có lọc</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BULK EXCEL IMPORT (MUC #1 — FILE MAU + KIEM TRA TRUNG MA & BAO LOI THEO DONG) -->
+  <div class="modal-backdrop" id="modal-excel-import">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h3>📥 Nhập hàng loạt từ Excel (Danh mục / Vị trí / Tồn đầu kỳ)</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-excel-import')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="inline-error" id="err-excel-import"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:#EFF6FF;padding:10px 12px;border-radius:8px;border:1px solid #BFDBFE;margin-bottom:12px;">
+          <div style="font-size:12px;color:#1E3A8A;">
+            <strong>Bước 1:</strong> Tải file Excel mẫu gồm 4 sheet chuẩn (<code>1_Category</code>, <code>2_ViTri_Kho</code>, <code>3_Catalog_Item</code>, <code>4_TonDauKy</code>) rồi điền dữ liệu của xưởng.
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="downloadExcelImportTemplate()">📄 Tải File Excel Mẫu (.xlsx)</button>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Bước 2: Chọn loại dữ liệu muốn nhập *</label>
+            <select id="imp-type" onchange="revalidateImportPreview()">
+              <option value="CATEGORIES">1. Danh mục Category (3 lớp)</option>
+              <option value="LOCATORS">2. Vị trí Kho (Locator)</option>
+              <option value="CATALOG">3. Catalog Mã hàng (Item 8 số)</option>
+              <option value="LOTS">4. Tồn kho đầu kỳ (Mã Lô &amp; SL)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Bước 3: Chọn file Excel (.xlsx / .xls / .csv) *</label>
+            <input type="file" id="imp-file" accept=".xlsx,.xls,.csv" onchange="handleExcelImportFile(this)">
+          </div>
+        </div>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin:6px 0 10px;cursor:pointer;">
+          <input type="checkbox" id="imp-skip-errors" checked> Bỏ qua các dòng lỗi và vẫn nhập các dòng hợp lệ
+        </label>
+        <div id="imp-preview-box" style="font-size:12px;color:var(--muted);">Chưa chọn file dữ liệu.</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-excel-import')">Đóng</button>
+        <button class="btn btn-primary" id="btn-submit-import" disabled onclick="submitExcelImport()">✓ Xác nhận Nhập hàng loạt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: WAREHOUSE & LOCATOR CONFIGURATION (MUC #2 — ADMIN) -->
+  <div class="modal-backdrop" id="modal-wh-config">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h3>⚙️ Cấu hình Kho, Khu, Kệ, Tầng &amp; Ô (ADMIN)</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-wh-config')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="inline-error" id="err-wh-config"></div>
+        <div class="pills" style="margin-bottom:12px;" id="wh-cfg-pills">
+          <button type="button" class="pill active" onclick="switchWhCfgTab('loc', this)">📐 Sinh hàng loạt Vị trí</button>
+          <button type="button" class="pill" onclick="switchWhCfgTab('wh', this)">🏭 Khai báo Kho mới</button>
+          <button type="button" class="pill" onclick="switchWhCfgTab('lock', this)">🔒 Khóa / Mở khóa Ô</button>
+        </div>
+
+        <div id="wh-cfg-panel-loc">
+          <div class="form-grid">
+            <div class="form-group"><label>Chọn Kho *</label><select id="cfg-loc-kho"></select></div>
+            <div class="form-group"><label>Mã Khu (VD: A, B, D) *</label><input id="cfg-loc-khu" value="D" maxlength="4"></div>
+            <div class="form-group"><label>Tiền tố Kệ / Bãi (VD: K hoặc B)</label><input id="cfg-loc-prefix" value="K" maxlength="3"></div>
+            <div class="form-group"><label>Chế độ ô</label><select id="cfg-loc-mode"><option value="SINGLE_LOT">SINGLE_LOT (1 lô/kệ)</option><option value="MULTI_LOT">MULTI_LOT (Nhiều lô/ô)</option></select></div>
+            <div class="form-group"><label>Từ Kệ số *</label><input id="cfg-loc-from" type="number" min="1" value="1"></div>
+            <div class="form-group"><label>Đến Kệ số *</label><input id="cfg-loc-to" type="number" min="1" value="10"></div>
+            <div class="form-group"><label>Số Tầng (T1..Tn) *</label><input id="cfg-loc-tang" type="number" min="1" max="10" value="2"></div>
+            <div class="form-group"><label>Số Ô mỗi kệ *</label><input id="cfg-loc-o" type="number" min="1" max="20" value="1"></div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-cfg-add-locs" onclick="submitBulkAddLocators()">✓ Sinh hàng loạt Vị trí ngay</button>
+        </div>
+
+        <div id="wh-cfg-panel-wh" style="display:none;">
+          <div class="form-grid">
+            <div class="form-group"><label>Mã Kho mới (VD: K4) *</label><input id="cfg-wh-id" placeholder="VD: K4"></div>
+            <div class="form-group"><label>Chế độ chứa hàng</label><select id="cfg-wh-mode"><option value="SINGLE_LOT">SINGLE_LOT (1 lô/kệ)</option><option value="MULTI_LOT">MULTI_LOT (Nhiều lô/ô)</option></select></div>
+            <div class="form-group full"><label>Tên Kho mới *</label><input id="cfg-wh-name" placeholder="VD: Kho 4 — Thành phẩm xuất xưởng"></div>
+            <div class="form-group full"><label>Mô tả kho</label><input id="cfg-wh-desc" placeholder="Mô tả chức năng, nhiệt độ bảo quản..."></div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-cfg-add-wh" onclick="submitAddWarehouse()">+ Tạo Kho mới</button>
+        </div>
+
+        <div id="wh-cfg-panel-lock" style="display:none;">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label>Chọn vị trí muốn Khóa / Mở khóa thi công</label>
+              <select id="cfg-lock-slot"></select>
+            </div>
+          </div>
+          <button type="button" class="btn btn-teal btn-sm" id="btn-cfg-toggle-lock" onclick="submitToggleLockLocator()">🔒 Đổi trạng thái Khóa / Mở khóa</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-wh-config')">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RESET & SYNC LIVE TO 8-DIGIT STANDARD (MUC #4 — ADMIN) -->
+  <div class="modal-backdrop" id="modal-reset-live">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>🧹 Làm sạch dữ liệu thử &amp; Đồng bộ LIVE sang chuẩn mã 8 số</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-reset-live')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="inline-error" id="err-reset-live"></div>
+        <div style="padding:10px 12px;border-radius:8px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;font-size:12.5px;margin-bottom:12px;">
+          <strong>Thao tác quản trị (ADMIN):</strong> Xóa toàn bộ dữ liệu cũ (`CCDC-001`, phiếu thử `TEST AUDIT`, giao dịch thử 08/12–09/12) trên Google Sheet <strong>LIVE</strong> và nạp bộ dữ liệu sạch chuẩn <strong>Category 3 lớp + Mã 8 số (10101001…) + 114 lô</strong>.
+        </div>
+        <div class="form-group">
+          <label>Gõ chính xác <code>LAM SACH LIVE</code> để xác nhận *</label>
+          <input id="reset-live-confirm" placeholder="LAM SACH LIVE">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-reset-live')">Hủy</button>
+        <button class="btn btn-danger" id="btn-confirm-reset-live" onclick="submitResetLiveSeed()">🧹 Xác nhận Làm sạch &amp; Đồng bộ LIVE</button>
+      </div>
+    </div>
+  </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CUTOVER DEMO -> LIVE (BUG-04) -->
+  <div class="modal-backdrop" id="modal-cutover">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>🚀 Chuyển sang môi trường LIVE (Dữ liệu thật)</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-cutover')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="inline-error" id="err-cutover"></div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">
+          Môi trường <strong>DEMO</strong> chỉ lưu tạm trên trình duyệt. Khi chuyển sang <strong>LIVE</strong>, SmartStock sẽ kết nối trực tiếp cơ sở dữ liệu thật (Local Server / Google Sheets) để ghi nhận tồn kho chính thức.
+        </p>
+        <div class="form-group">
+          <label>Nhập chính xác chuỗi xác nhận <code>CHUYEN LIVE</code> để chuyển:</label>
+          <input id="cutover-confirm-input" placeholder="CHUYEN LIVE">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-cutover')">Hủy</button>
+        <button class="btn btn-danger" id="btn-submit-cutover" onclick="submitCutoverLive()">Xác nhận chuyển LIVE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CHANGE OWN PASSWORD (AUD-03 & AUD-08) -->
+  <div class="modal-backdrop" id="modal-change-password">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>🔑 Đổi mật khẩu cá nhân</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-change-password')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="inline-error" id="err-change-pwd"></div>
+        <div class="form-group">
+          <label>Mật khẩu hiện tại *</label>
+          <input id="cp-old-pwd" type="password" autocomplete="current-password">
+        </div>
+        <div class="form-group">
+          <label>Mật khẩu mới (tối thiểu 6 ký tự) *</label>
+          <input id="cp-new-pwd" type="password" autocomplete="new-password">
+        </div>
+        <div class="form-group">
+          <label>Nhập lại mật khẩu mới *</label>
+          <input id="cp-confirm-pwd" type="password" autocomplete="new-password">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-change-password')">Hủy</button>
+        <button class="btn btn-primary" id="btn-submit-change-pwd" onclick="submitChangePassword()">✓ Xác nhận Đổi mật khẩu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT USER (ADMIN — AUD-08) -->
+  <div class="modal-backdrop" id="modal-user-upsert">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-user-title">+ Thêm tài khoản người dùng</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-user-upsert')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="inline-error" id="err-user-upsert"></div>
+        <input type="hidden" id="usr-mode" value="ADD">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Tên đăng nhập *</label>
+            <input id="usr-username" placeholder="VD: nam.nv">
+          </div>
+          <div class="form-group">
+            <label>Vai trò *</label>
+            <select id="usr-role">
+              <option value="WORKER">WORKER (Công nhân / Thao tác)</option>
+              <option value="KEEPER">KEEPER (Thủ kho)</option>
+              <option value="MANAGER">MANAGER (Quản lý kho)</option>
+              <option value="ADMIN">ADMIN (Quản trị hệ thống)</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label>Họ và tên *</label>
+            <input id="usr-fullname" placeholder="VD: Nguyễn Văn Nam">
+          </div>
+          <div class="form-group full" id="usr-pwd-group">
+            <label>Mật khẩu khởi tạo (tối thiểu 6 ký tự) *</label>
+            <input id="usr-password" type="password" placeholder="Nhập mật khẩu khởi tạo...">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-user-upsert')">Hủy</button>
+        <button class="btn btn-primary" id="btn-submit-user-upsert" onclick="submitUserUpsert()">💾 Lưu tài khoản</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADMIN RESET USER PASSWORD (AUD-08) -->
+  <div class="modal-backdrop" id="modal-reset-user-pwd">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>🔐 Đặt lại mật khẩu tài khoản</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-reset-user-pwd')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="inline-error" id="err-reset-user-pwd"></div>
+        <p style="font-size:13px;margin-bottom:10px;">Đặt mật khẩu mới cho tài khoản: <strong id="rup-target-label"></strong></p>
+        <input type="hidden" id="rup-username">
+        <div class="form-group">
+          <label>Mật khẩu mới (tối thiểu 6 ký tự) *</label>
+          <input id="rup-new-pwd" type="password" placeholder="Nhập mật khẩu mới...">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-reset-user-pwd')">Hủy</button>
+        <button class="btn btn-primary" id="btn-submit-reset-user-pwd" onclick="submitAdminResetPassword()">✓ Đặt lại mật khẩu</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <?!= include('App'); ?>
+</body>
+</html>

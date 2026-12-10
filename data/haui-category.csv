@@ -1,0 +1,20 @@
+﻿seg1,ten_nhom_1,seg2,ten_nhom_2,seg3,mo_ta,ma_loai_hang,ngay_update
+1,Vật tư & Công cụ dụng cụ (CCDC),01,"Hóa chất, Keo & Sơn",01,Keo dán & Silicone công nghiệp,1.01.01,2026-12-09
+1,Vật tư & Công cụ dụng cụ (CCDC),01,"Hóa chất, Keo & Sơn",02,Sơn chống gỉ & Dung dịch vệ sinh,1.01.02,2026-12-09
+1,Vật tư & Công cụ dụng cụ (CCDC),02,Dầu mỡ & Phụ tùng bảo trì,01,Dầu thủy lực & Mỡ bôi trơn,1.02.01,2026-12-09
+1,Vật tư & Công cụ dụng cụ (CCDC),02,Dầu mỡ & Phụ tùng bảo trì,02,"Vòng bi, Dây curoa & Lọc dầu",1.02.02,2026-12-09
+1,Vật tư & Công cụ dụng cụ (CCDC),03,Vật tư tiêu hao cơ khí,01,"Đá cắt, Đá mài & Băng keo",1.03.01,2026-12-09
+1,Vật tư & Công cụ dụng cụ (CCDC),04,Dụng cụ cầm tay & Pin,01,"Máy cầm tay, Pin & Cờ lê/Mũi khoan",1.04.01,2026-12-09
+1,Vật tư & Công cụ dụng cụ (CCDC),05,Bảo hộ lao động (PPE),01,"Găng tay, Mũ & Khẩu trang",1.05.01,2026-12-09
+2,Nguyên liệu Thực phẩm đóng gói/hộp,01,Sữa & Chế phẩm sữa,01,Sữa đặc & Sữa tươi tiệt trùng hộp,2.01.01,2026-12-09
+2,Nguyên liệu Thực phẩm đóng gói/hộp,01,Sữa & Chế phẩm sữa,02,"Bơ, Phô mai & Bột kem béo",2.01.02,2026-12-09
+2,Nguyên liệu Thực phẩm đóng gói/hộp,02,"Cà phê, Trà & Ca cao",01,"Bột ca cao, Cà phê & Trà đóng gói",2.02.01,2026-12-09
+2,Nguyên liệu Thực phẩm đóng gói/hộp,03,"Bột, Ngũ cốc & Hạt",01,"Bột mì, Yến mạch & Bột nở",2.03.01,2026-12-09
+2,Nguyên liệu Thực phẩm đóng gói/hộp,03,"Bột, Ngũ cốc & Hạt",02,Hạt dinh dưỡng & Đậu đóng hộp,2.03.02,2026-12-09
+2,Nguyên liệu Thực phẩm đóng gói/hộp,04,"Đường, Dầu & Đồ hộp chế biến",01,"Đường, Mật ong & Dầu thực vật",2.04.01,2026-12-09
+2,Nguyên liệu Thực phẩm đóng gói/hộp,04,"Đường, Dầu & Đồ hộp chế biến",02,"Nước cốt dừa, Mứt & Sốt đóng hộp",2.04.02,2026-12-09
+3,Vật tư Xây dựng (Dự án kho),01,"Xi măng, Keo & Hóa chất nền",01,Xi măng & Keo dán gạch,3.01.01,2026-12-09
+3,Vật tư Xây dựng (Dự án kho),01,"Xi măng, Keo & Hóa chất nền",02,Sơn Epoxy & Phụ gia chống thấm,3.01.02,2026-12-09
+3,Vật tư Xây dựng (Dự án kho),02,Kết cấu Thép & Tôn mái,01,"Thép hình, Thép hộp & Tôn lợp",3.02.01,2026-12-09
+3,Vật tư Xây dựng (Dự án kho),02,Kết cấu Thép & Tôn mái,02,Bulong neo & Ván lót kệ,3.02.02,2026-12-09
+3,Vật tư Xây dựng (Dự án kho),03,Hệ thống Điện & Chiếu sáng kho,01,"Đèn LED, Cáp điện & Ống luồn dây",3.03.01,2026-12-09

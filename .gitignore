@@ -1,0 +1,8 @@
+# Local runtime & private backup data (never commit to public repo)
+data/live-db.json
+data/backups/
+gas-deployer-helper.html
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
