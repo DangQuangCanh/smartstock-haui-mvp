@@ -2740,7 +2740,8 @@ function startQrCamera() {
     videoEl.srcObject = stream;
     camBox.style.display = 'block';
     videoEl.play().catch(function () {});
-    showQrCamStatus('📷 Đưa mã QR vào khung vuông xanh — hệ thống tự đọc hoặc bấm <strong>✓ OK — Quét khung hình</strong>.', false);
+    showQrCamStatus('', false);
+    try { camBox.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
     if (STATE.inlineScanTimer) clearInterval(STATE.inlineScanTimer);
     STATE.inlineScanTimer = setInterval(function () {
       if (!STATE.qrRunning) return;

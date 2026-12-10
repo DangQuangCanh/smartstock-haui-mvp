@@ -972,19 +972,48 @@
           <div class="card">
             <div class="card-title"><span>📷 Quét mã QR cục bộ (Không cần máy PDA)</span></div>
 
+            <!-- Inline Compact Camera Viewfinder AT TOP (Instant visibility on mobile without scrolling) -->
+            <div id="qr-inline-cam-box" style="display:none;margin:0 auto 10px;max-width:270px;background:#0F172A;border-radius:12px;padding:8px;text-align:center;">
+              <div style="font-size:11px;color:#E2E8F0;margin-bottom:6px;font-weight:600;">📷 Đưa mã QR vào khung xanh — tự đọc hoặc bấm OK</div>
+              <div style="position:relative;width:100%;aspect-ratio:4/3;border-radius:8px;overflow:hidden;background:#000;">
+                <video id="qr-inline-video" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;"></video>
+                <div style="position:absolute;inset:14% 20%;border:2.5px solid #10B981;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,0.35);pointer-events:none;"></div>
+              </div>
+              <div style="display:flex;gap:8px;justify-content:center;margin-top:8px;">
+                <button type="button" class="btn btn-teal btn-sm" style="flex:1;font-weight:800;padding:8px 10px;" onclick="captureInlineCameraFrame()">✓ OK — Quét khung hình</button>
+                <button type="button" class="btn btn-danger btn-sm" style="padding:8px 12px;" onclick="stopQrCamera()">✕</button>
+              </div>
+            </div>
+            <div id="qr-cam-status" style="display:none;margin-bottom:8px;padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.45;"></div>
+            <div id="qr-reader" style="display:none;"></div>
+
+            <!-- Decoded Text Verification Card (Shows clean readable text, NEVER distorted raw photo) -->
+            <div id="qr-decoded-text-box" style="display:none;margin-top:4px;margin-bottom:10px;"></div>
+
+            <!-- Action Buttons right near the top -->
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-start-cam" onclick="startQrCamera()">📷 Mở khung Camera quét</button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-stop-cam" style="display:none;" onclick="stopQrCamera()">⏹ Đóng Camera</button>
+              <label class="btn btn-teal btn-sm" style="cursor:pointer;">
+                📸 Chụp ảnh QR (Tự đọc thành chữ)
+                <input type="file" id="qr-file-input" accept="image/*" capture="environment" style="display:none;" onchange="scanQrFromFile(this)">
+              </label>
+              <a class="btn btn-sm" href="./qr-test-sheet.html" target="_blank" onclick="return openQrTestSheet(event);" style="text-decoration:none;">📋 Bảng 24 Mã QR Test</a>
+            </div>
+
             <!-- Workflow Mode Switcher: Item-First Lookup (Default) vs 2-Step Locator -> Item/Lot -->
-            <div class="pills" style="margin-bottom:10px;" id="qr-workflow-tabs">
+            <div class="pills" style="margin-bottom:8px;" id="qr-workflow-tabs">
               <button type="button" class="pill active" data-qrmode="finditem" onclick="setQrWorkflowMode('finditem')">📦 Tra cứu Item (Vị trí &amp; Tất cả Lô)</button>
               <button type="button" class="pill" data-qrmode="twostep" onclick="setQrWorkflowMode('twostep')">📍 Đối chiếu 2 bước (Kệ → Item/Lot)</button>
             </div>
 
             <!-- Find-Item Guide (Default active) -->
-            <div id="qr-finditem-panel" style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12px;color:#1E3A8A;">
-              📦 <strong>Tra cứu theo Item (Mặc định):</strong> Quét mã tem <strong>Item</strong> (<code>ITEM:...</code>) để xem trọn bộ thông tin hàng hóa: <strong>đang nằm ở những vị trí kệ nào, có bao nhiêu Lô, tồn kho từng Lô &amp; thứ tự ưu tiên FEFO/FIFO</strong> để chọn thao tác ngay.
+            <div id="qr-finditem-panel" style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:11.5px;color:#1E3A8A;">
+              📦 <strong>Tra cứu theo Item (Mặc định):</strong> Quét <code>ITEM:...</code> để xem ngay vị trí kệ, số lượng Lô &amp; ưu tiên FEFO/FIFO.
             </div>
 
             <!-- 2-Step Progress Bar (Shown in twostep mode) -->
-            <div id="qr-twostep-panel" style="display:none;background:#F8FAFC;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:10px;">
+            <div id="qr-twostep-panel" style="display:none;background:#F8FAFC;border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:8px;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
                 <div style="font-size:12px;font-weight:800;color:var(--navy);" id="qr-step-guide">
                   Bước 1/2: Quét mã QR Quầy/Kệ (<code>LOC:...</code>) để xác định vị trí
@@ -997,34 +1026,6 @@
                 <span class="badge badge-neutral" id="qr-step2-badge">2. Chờ quét tem Item / Lot</span>
               </div>
             </div>
-
-            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-start-cam" onclick="startQrCamera()">📷 Mở khung Camera quét</button>
-              <button type="button" class="btn btn-danger btn-sm" id="btn-stop-cam" style="display:none;" onclick="stopQrCamera()">⏹ Đóng Camera</button>
-              <label class="btn btn-teal btn-sm" style="cursor:pointer;">
-                📸 Chụp ảnh QR (Tự đọc thành chữ)
-                <input type="file" id="qr-file-input" accept="image/*" capture="environment" style="display:none;" onchange="scanQrFromFile(this)">
-              </label>
-              <a class="btn btn-sm" href="./qr-test-sheet.html" target="_blank" onclick="return openQrTestSheet(event);" style="text-decoration:none;">📋 Bảng 24 Mã QR Test</a>
-            </div>
-
-            <div id="qr-cam-status" style="display:none;margin-bottom:10px;padding:9px 11px;border-radius:8px;font-size:12px;line-height:1.45;"></div>
-
-            <!-- Inline Compact Camera Viewfinder with 1-tap OK Capture Button (Works on direct HTTPS / localhost) -->
-            <div id="qr-inline-cam-box" style="display:none;margin:0 auto 10px;max-width:300px;background:#0F172A;border-radius:12px;padding:10px;text-align:center;">
-              <div style="position:relative;width:100%;aspect-ratio:1/1;border-radius:8px;overflow:hidden;background:#000;">
-                <video id="qr-inline-video" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;"></video>
-                <div style="position:absolute;inset:16%;border:2.5px solid #10B981;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,0.35);pointer-events:none;"></div>
-              </div>
-              <div style="display:flex;gap:8px;justify-content:center;margin-top:8px;">
-                <button type="button" class="btn btn-teal btn-sm" style="flex:1;font-weight:800;" onclick="captureInlineCameraFrame()">✓ OK — Quét khung hình</button>
-                <button type="button" class="btn btn-danger btn-sm" onclick="stopQrCamera()">✕</button>
-              </div>
-            </div>
-            <div id="qr-reader" style="display:none;"></div>
-
-            <!-- Decoded Text Verification Card (Shows clean readable text, NEVER distorted raw photo) -->
-            <div id="qr-decoded-text-box" style="display:none;margin-top:8px;margin-bottom:10px;"></div>
 
             <div style="margin-top:10px;">
               <div style="display:flex;gap:8px;">
@@ -11226,7 +11227,8 @@ function startQrCamera() {
     videoEl.srcObject = stream;
     camBox.style.display = 'block';
     videoEl.play().catch(function () {});
-    showQrCamStatus('📷 Đưa mã QR vào khung vuông xanh — hệ thống tự đọc hoặc bấm <strong>✓ OK — Quét khung hình</strong>.', false);
+    showQrCamStatus('', false);
+    try { camBox.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
     if (STATE.inlineScanTimer) clearInterval(STATE.inlineScanTimer);
     STATE.inlineScanTimer = setInterval(function () {
       if (!STATE.qrRunning) return;
